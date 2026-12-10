@@ -271,13 +271,6 @@
     "RESOLU": "Résolu",
     "EXPIRE": "Expiré"
   },
-  "tva_stock_source": {
-    "ENTREPRISE": "Entreprise",
-    "IMPORT": "Import",
-    "CERTIFICAT": "Certificat",
-    "UTILISATION_DOUANE": "Utilisation douane",
-    "TRANSFERT_CREDIT": "Transfert crédit"
-  },
   "affectation_taxe": {
     "AU_CI": "Au CI",
     "A_PAYER": "À payer"

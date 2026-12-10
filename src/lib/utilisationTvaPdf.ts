@@ -113,7 +113,7 @@ export async function generateUtilisationTvaPdf(u: UtilisationCreditDto, cert: C
   // ===== II. Utilisation =====
   y += 16;
   doc.setFont(PDF_FONT, "bold").setFontSize(9.5);
-  doc.text("II - UTILISATION DU CREDIT D'IMPOTS (Crédit intérieur) - TVA DEDUCTIBLE", M + 6, y);
+  doc.text("II - UTILISATION DU CREDIT D'IMPOTS (Crédit intérieur)", M + 6, y);
   y += 16;
   field(doc, M + 6, y, "Facture N° :", joinNumeros(numerosFacture(u)), M + 300);
   field(doc, M + 310, y, "du", dt(u.dateFacture), R - 6); y += 16;
@@ -149,17 +149,16 @@ export async function generateUtilisationTvaPdf(u: UtilisationCreditDto, cert: C
   // Récapitulatif d'apurement (traçabilité)
   y += 14;
   doc.setFont(PDF_FONT, "bold").setFontSize(9);
-  doc.text("Récapitulatif de l'apurement TVA", M + 6, y); y += 13;
+  doc.text("Récapitulatif de l'imputation sur le crédit intérieur", M + 6, y); y += 13;
   doc.setFont(PDF_FONT, "normal");
+  // La TVA est retirée telle quelle du crédit intérieur : aucune TVA déductible ni report à nouveau.
   const recap: [string, string][] = [
-    ["TVA collectée", fmt(u.montantTVAInterieure)],
-    ["TVA déductible imputée", fmt(u.tvaDeductibleUtilisee)],
-    ["TVA nette", fmt(u.tvaNette)],
+    ["TVA", fmt(u.montantTVAInterieure)],
     ["Imputé sur le crédit intérieur", fmt(u.creditInterieurUtilise)],
-    ["Paiement entreprise", fmt(u.paiementEntreprise)],
-    ["Report à nouveau", fmt(u.reportANouveau)],
+    ["Part payée par l'entreprise", fmt(u.paiementEntreprise)],
+    ["Solde du crédit intérieur après", fmt(u.soldeTVAApres)],
   ];
-  // 2 colonnes × 3 lignes : libellé à gauche, montant aligné à droite de sa colonne.
+  // 2 colonnes × 2 lignes : libellé à gauche, montant aligné à droite de sa colonne.
   // Si les deux ne tiennent pas côte à côte (montants très longs), le montant passe à la ligne :
   // aucune cellule ne déborde sur sa voisine.
   y = drawRecapGrid(doc, recap.map(([l, v]) => [`${l} :`, `${v || "0,00"} MRU`]), M + 6, R - 6, y);

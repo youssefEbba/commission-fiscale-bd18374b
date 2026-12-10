@@ -57,11 +57,11 @@ export function MontantsPresidentDialog({ utilisation: u, onClose, onDone }: {
             <DecimalInput id="mp-a" value={form.a} onValueChange={(a) => setForm((f) => ({ ...f, a }))} disabled={saving} />
             <p className="text-xs text-muted-foreground">{t("utilisations:montants_president.actuel", { montant: fmt(actuels.a) })}</p>
           </div>
-          <div className="space-y-1.5">
+          {douane && (<div className="space-y-1.5">
             <Label htmlFor="mp-b">{t(`utilisations:montants_president.${k}_b`)}</Label>
             <DecimalInput id="mp-b" value={form.b} onValueChange={(b) => setForm((f) => ({ ...f, b }))} disabled={saving} />
             <p className="text-xs text-muted-foreground">{t("utilisations:montants_president.actuel", { montant: fmt(actuels.b) })}</p>
-          </div>
+          </div>)}
           <div className="space-y-1.5">
             <Label htmlFor="mp-motif">{t("utilisations:montants_president.motif")} *</Label>
             <Textarea id="mp-motif" rows={3} value={form.motif} onChange={(e) => setForm((f) => ({ ...f, motif: e.target.value }))} disabled={saving} />

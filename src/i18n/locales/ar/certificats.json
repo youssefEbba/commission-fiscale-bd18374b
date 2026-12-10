@@ -143,21 +143,8 @@
     "indicators": {
       "importations_liquidees": "الاستيرادات المسوّاة",
       "apurements": "التصفيات المنجزة",
-      "stock_tva": "مخزون ض.ق.م القابلة للخصم",
       "paiement_cash": "إجمالي المدفوعات النقدية",
-      "reports": "المرحَّل",
       "utilisations_cours": "الاستخدامات الجارية"
-    },
-    "stock": {
-      "title": "مخزون ض.ق.م القابلة للخصم — الإجمالي المتاح: {{total}}",
-      "source": "المصدر",
-      "declaration": "التصريح",
-      "montant_initial": "المبلغ الأولي",
-      "consomme": "المستهلك",
-      "restant": "المتبقي",
-      "date": "التاريخ",
-      "etat": "الحالة",
-      "util_short": "استخدام جمركي"
     },
     "utilisations": {
       "title": "الاستخدامات المرتبطة ({{count}})",

@@ -53,7 +53,6 @@ export const certificatCreditApi = {
     return apiFetch<DocumentDto>(`/certificats-credit/${id}/documents`, { method: "POST", rawBody: formData });
   },
   // Stock TVA déductible
-  getTvaStock: (id: number) => apiFetch<TvaDeductibleStockDto[]>(`/certificats-credit/${id}/tva-stock`),
   // Decisions (REJET_TEMP + VISA)
   getDecisions: (id: number) => apiFetch<DecisionCorrectionDto[]>(`/certificats-credit/${id}/decisions`),
   postDecision: (id: number, decision: DecisionType, motifRejet?: string, documentsDemandes?: string[]) =>
@@ -144,7 +143,6 @@ export interface CertificatCreditFicheDto {
   referenceAppelOffre?: string | null;
   documents?: DocumentDto[];
   utilisations?: UtilisationCreditDto[];
-  tvaStock?: TvaDeductibleStockDto[];
 }
 
 export const certificatCreditConsultation = {
@@ -189,19 +187,6 @@ export type UtilisationStatut =
   | "TRANSMISE_AU_PRESIDENT";
 export type UtilisationType = "DOUANIER" | "TVA_INTERIEURE";
 
-export type TvaDeductibleStockSource = "UTILISATION_DOUANE" | "TRANSFERT_CREDIT";
-
-export interface TvaDeductibleStockDto {
-  id: number;
-  utilisationDouaneId?: number | null;
-  numeroDeclaration?: string;
-  montantInitial: number;
-  montantRestant: number;
-  montantConsomme: number;
-  dateCreation?: string;
-  epuise: boolean;
-  source?: TvaDeductibleStockSource;
-}
 
 // === Bulletin de liquidation : lignes & décisions DGTCP ===
 export type TypeLigneTaxe = "GLOBALE" | "ARTICLE";

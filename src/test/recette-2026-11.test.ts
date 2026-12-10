@@ -3,7 +3,6 @@ import "@/i18n";
 import i18n from "@/i18n";
 import { miseEnPlaceRowAction } from "@/lib/miseEnPlaceRowAction";
 import { isUtilisationAControler } from "@/lib/utilisationQueues";
-import { isStockTvaEpuise } from "@/lib/tvaStock";
 import { utilisationsEnCours } from "@/lib/avenants";
 import { canDecideConvention } from "@/lib/conventionEditability";
 import { tStatutAny, statutGroupForLigne, tUtilisationStatutContextualise, tTypeDecision, tTypeDocument } from "@/i18n/enums";
@@ -28,13 +27,6 @@ describe("A25 — « Dossiers à contrôler » (DGTCP)", () => {
   });
   it("n'inclut pas une douane Demandée", () => {
     expect(isUtilisationAControler({ type: "DOUANIER", statut: "DEMANDEE" })).toBe(false);
-  });
-});
-
-describe("A40 — stock TVA « Épuisé »", () => {
-  it("épuisé seulement quand le restant vaut 0", () => {
-    expect(isStockTvaEpuise({ montantRestant: 0 })).toBe(true);
-    expect(isStockTvaEpuise({ montantRestant: 1500 })).toBe(false);
   });
 });
 

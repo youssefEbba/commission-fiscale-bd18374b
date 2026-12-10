@@ -109,7 +109,6 @@ export const tDecisionType = (v?: string | null) => tEnum("decision_type", v ?? 
 export const tTypeDecision = (v?: string | null) => tEnum("type_decision", v ?? undefined);
 export const tDecisionCorrectionType = (v?: string | null) => tEnum("decision_correction_type", v ?? undefined);
 export const tRejetTempStatus = (v?: string | null) => tEnum("rejet_temp_status", v ?? undefined);
-export const tTvaStockSource = (v?: string | null) => tEnum("tva_stock_source", v ?? undefined);
 export const tAffectationTaxe = (v?: string | null) => tEnum("affectation_taxe", v ?? undefined);
 export const tTypeLigneTaxe = (v?: string | null) => tEnum("type_ligne_taxe", v ?? undefined);
 export const tMotifCloture = (v?: string | null) => tEnum("motif_cloture", v ?? undefined);

@@ -3,7 +3,6 @@ import { DROITS } from "@/lib/droitsActions";
 import { formatApiErrorMessage, isApiError } from "@/lib/api";
 import { UTILISATION_STATUT_COLORS } from "@/lib/statutColors";
 import { useEffect, useState } from "react";
-import { isStockTvaEpuise } from "@/lib/tvaStock";
 import ConfirmAmountDialog from "@/components/common/ConfirmAmountDialog";
 import { GedPiecesChecklist } from "@/components/documents/GedPiecesChecklist";
 import { useParams, useNavigate } from "react-router-dom";
@@ -17,7 +16,7 @@ import {
   UTILISATION_DOC_TYPES_DOUANE, UTILISATION_DOC_TYPES_TVA, getUtilisationDocTypesTVA, UTILISATION_DOCUMENT_TYPES,
   TypeDocumentUtilisation, DocumentDto,
   DecisionCorrectionDto, RejetTempResponseDto,
-  certificatCreditApi, CertificatCreditDto, TvaDeductibleStockDto,
+  certificatCreditApi, CertificatCreditDto,
   LigneBulletinDto, AffectationTaxe, QuittanceTresorDto,
 } from "@/lib/api";
 import {
@@ -33,7 +32,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ListeRepliable } from "@/components/ui/liste-repliable";
 import { Input } from "@/components/ui/input";
 import { DecimalInput } from "@/components/ui/decimal-input";
 import { Label } from "@/components/ui/label";
@@ -44,7 +42,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import {
   ArrowLeft, Loader2, Landmark, Ship, Building2, FileText, Upload, Info,
   AlertTriangle, CheckCircle2, CreditCard, XCircle, CircleDollarSign,
-  TrendingDown, TrendingUp, Minus, Download, ShieldCheck, Send, PenLine
+  TrendingDown, Minus, Download, ShieldCheck, Send, PenLine
 } from "lucide-react";
 import { generateLiquidationPdf } from "@/lib/liquidationPdf";
 import { trackDocumentTask, type OpenableDoc } from "@/lib/openDocument";
@@ -61,7 +59,7 @@ import { joinNumeros, numerosDeclaration, numerosFacture } from "@/lib/utilisati
 import { MontantsPresidentDialog } from "@/components/utilisations/MontantsPresidentDialog";
 import {
   carteCertificatVisible, etapeSuivante, peutDeposerQuittanceDgi, peutEnvoyerTresor, peutEtreRejete,
-  peutModifierMontantsPresident, peutTransmettrePresident, resultatDebitVisible,
+  peutModifierMontantsPresident, peutTransmettrePresident, resultatDebitVisible, apercuApurementTva,
 } from "@/lib/utilisationCircuit";
 import { displayRef } from "@/lib/displayRef";
 
@@ -102,7 +100,6 @@ const UtilisationDetail = () => {
   // Un bulletin annoté déjà déposé rend le fichier facultatif (ré-annotation), comme côté serveur.
   const bulletinAnnoteDepose = docs.some(d => d.type === "BULLETIN_ANNOTE" && d.actif !== false);
   const [decisions, setDecisions] = useState<DecisionCorrectionDto[]>([]);
-  const [tvaStock, setTvaStock] = useState<TvaDeductibleStockDto[]>([]);
   const [actionLoading, setActionLoading] = useState(false);
 
   // Liquidation dialog
@@ -128,7 +125,6 @@ const UtilisationDetail = () => {
   const [cuAdminMotif, setCuAdminMotif] = useState("");
   const [cuAdminFile, setCuAdminFile] = useState<File | null>(null);
   const [cuAdminLoading, setCuAdminLoading] = useState(false);
-  const [apurMontant, setApurMontant] = useState("");
   const [apurLoading, setApurLoading] = useState(false);
 
   // Montants en lettres (éditables)
@@ -220,9 +216,6 @@ const UtilisationDetail = () => {
       }
       if (u.certificatCreditId) {
         certificatCreditApi.getById(u.certificatCreditId).then(setCert).catch(() => {});
-        if (role === "DGTCP" || role === "ADMIN_SI") {
-          certificatCreditApi.getTvaStock(u.certificatCreditId).then(setTvaStock).catch(() => setTvaStock([]));
-        }
       }
     } catch {
       toast({ title: tError(), description: t("utilisations:detail.load_error"), variant: "destructive" });
@@ -393,7 +386,7 @@ const UtilisationDetail = () => {
   const handleApurement = async () => {
     setApurLoading(true);
     try {
-      await utilisationCreditApi.apurerTVA(utilId, Number(apurMontant));
+      await utilisationCreditApi.apurerTVA(utilId);
       toast({ title: tSuccess(), description: t("utilisations:toast.apurement_done") });
       setShowApur(false);
       const u2 = await utilisationCreditApi.getById(utilId);
@@ -543,8 +536,6 @@ const UtilisationDetail = () => {
   const isTVA = u.type === "TVA_INTERIEURE";
   const tvaDocTypes = isTVA ? getUtilisationDocTypesTVA(u.typeAchat) : [];
   const canUploadDoc = DROITS.deposerPieceUtilisation(hasPermission);
-  const totalStockDisponible = tvaStock.reduce((s, x) => s + x.montantRestant, 0);
-  const apurDepasseStock = apurMontant !== "" && Number(apurMontant) > totalStockDisponible;
 
   const canDGDVerify = role === "DGD" && isDouane && u.statut === "DEMANDEE";
   const canDGDAnnoterEtViser = role === "DGD" && isDouane && ["DEMANDEE", "EN_VERIFICATION", "A_RECONTROLER"].includes(u.statut) && (u.lignes?.length || 0) > 0;
@@ -935,14 +926,14 @@ const UtilisationDetail = () => {
               </Button>
             </CardHeader>
             <CardContent>
-              {/* Le cordon ne porte que les droits : la TVA d'importation part au stock déductible. Afficher
+              {/* Le cordon porte les droits ; la TVA d'importation est retirée du solde de TVA du cordon. Afficher
                   le total imputé entre « avant » et « après » donnait 700 000 − 800 000 = 400 000.
                   Avant liquidation, les soldes ne sont pas encore connus : « — » plutôt que « 0 ». */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div><p className="text-muted-foreground">{t("utilisations:traceability_liq.solde_avant")}</p><p className="font-bold">{u.soldeCordonAvant != null ? fmtAmt(u.soldeCordonAvant) : "—"}</p></div>
                 <div><p className="text-muted-foreground">{t("utilisations:traceability_liq.montant_impute_cordon")}</p><p className="font-bold text-destructive">{u.soldeCordonAvant != null && u.soldeCordonApres != null ? `- ${fmtAmt(Number(u.soldeCordonAvant) - Number(u.soldeCordonApres))}` : "—"}</p></div>
                 <div><p className="text-muted-foreground">{t("utilisations:traceability_liq.solde_apres")}</p><p className="font-bold text-emerald-600">{u.soldeCordonApres != null ? fmtAmt(u.soldeCordonApres) : "—"}</p></div>
-                <div><p className="text-muted-foreground">{t("utilisations:traceability_liq.tva_to_stock")}</p><p className="font-bold text-blue-600">{u.montantTVADouane != null ? `+ ${fmtAmt(u.montantTVADouane)}` : "—"}</p></div>
+                <div><p className="text-muted-foreground">{t("utilisations:traceability_liq.tva_to_stock")}</p><p className="font-bold text-blue-600">{u.montantTVADouane != null ? `− ${fmtAmt(u.montantTVADouane)}` : "—"}</p></div>
               </div>
               {u.soldeCordonApres != null && (
                 <p className="text-xs text-muted-foreground mt-3">{t("utilisations:traceability_liq.total_ci", { montant: fmtAmt(u.montant) })}</p>
@@ -1034,73 +1025,32 @@ const UtilisationDetail = () => {
           </div>
         )}
 
-        {isTVA && resultatDebitVisible(u) && u.tvaNette != null && (
+        {isTVA && resultatDebitVisible(u) && (
           <Card className="border-s-4 border-s-emerald-500">
             <CardHeader><CardTitle className="text-base flex items-center gap-2"><CircleDollarSign className="h-5 w-5 text-emerald-500" /> {t("utilisations:traceability_apur.title")}</CardTitle></CardHeader>
             <CardContent>
               <div className="space-y-4">
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
-                  <div><p className="text-muted-foreground">{t("utilisations:traceability_apur.tva_collectee")}</p><p className="font-bold">{fmtAmt(u.montantTVAInterieure)}</p></div>
-                  <div><p className="text-muted-foreground">{t("utilisations:traceability_apur.tva_ded_used")}</p><p className="font-bold">- {fmtAmt(u.tvaDeductibleUtilisee)}</p></div>
-                  <div>
-                    <p className="text-muted-foreground">{t("utilisations:traceability_apur.tva_nette")}</p>
-                    <p className={`font-bold text-lg ${(u.tvaNette ?? 0) > 0 ? "text-destructive" : (u.tvaNette ?? 0) < 0 ? "text-emerald-600" : ""}`}>
-                      {fmtAmt(u.tvaNette)}
-                    </p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm border-t pt-3">
-                  <div><p className="text-muted-foreground">{t("utilisations:traceability_apur.credit_used")}</p><p className="font-medium">{fmtAmt(u.creditInterieurUtilise)}</p></div>
-                  <div><p className="text-muted-foreground">{t("utilisations:traceability_apur.paiement_entreprise")}</p><p className="font-medium">{fmtAmt(u.paiementEntreprise)}</p></div>
-                  <div><p className="text-muted-foreground">{t("utilisations:traceability_apur.report")}</p><p className="font-medium">{fmtAmt(u.reportANouveau)}</p></div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                  <div><p className="text-muted-foreground">{t("utilisations:traceability_apur.tva")}</p><p className="font-bold">{fmtAmt(u.montantTVAInterieure)}</p></div>
+                  <div><p className="text-muted-foreground">{t("utilisations:traceability_apur.credit_used")}</p><p className="font-bold">{fmtAmt(u.creditInterieurUtilise)}</p></div>
+                  <div><p className="text-muted-foreground">{t("utilisations:traceability_apur.paiement_entreprise")}</p><p className={`font-bold ${(u.paiementEntreprise ?? 0) > 0 ? "text-amber-600" : ""}`}>{fmtAmt(u.paiementEntreprise)}</p></div>
                   <div>
                     <p className="text-muted-foreground">{t("utilisations:traceability_apur.solde_tva")}</p>
                     <p className="font-medium">{fmtAmt(u.soldeTVAAvant)} → <span className="font-bold">{fmtAmt(u.soldeTVAApres)}</span></p>
                   </div>
                 </div>
-                <div className={`p-3 rounded-lg text-sm ${(u.tvaNette ?? 0) === 0 ? "bg-muted" : (u.tvaNette ?? 0) > 0 ? "bg-amber-50 border border-amber-200" : "bg-emerald-50 border border-emerald-200"}`}>
-                  {(u.tvaNette ?? 0) === 0 && <p className="flex items-center gap-2"><Minus className="h-4 w-4" /> {t("utilisations:traceability_apur.cas1")}</p>}
-                  {(u.tvaNette ?? 0) > 0 && (u.paiementEntreprise ?? 0) === 0 && (
+                <div className={`p-3 rounded-lg text-sm ${(u.montantTVAInterieure ?? 0) === 0 ? "bg-muted" : "bg-amber-50 border border-amber-200 dark:bg-amber-950/30"}`}>
+                  {(u.montantTVAInterieure ?? 0) === 0 && <p className="flex items-center gap-2"><Minus className="h-4 w-4" /> {t("utilisations:traceability_apur.cas1")}</p>}
+                  {(u.montantTVAInterieure ?? 0) > 0 && (u.paiementEntreprise ?? 0) === 0 && (
                     <p className="flex items-center gap-2"><TrendingDown className="h-4 w-4 text-amber-600" /> {t("utilisations:traceability_apur.cas2a", { montant: fmtAmt(u.creditInterieurUtilise) })}</p>
                   )}
-                  {(u.tvaNette ?? 0) > 0 && (u.paiementEntreprise ?? 0) > 0 && (
+                  {(u.paiementEntreprise ?? 0) > 0 && (
                     <p className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-600" /> {t("utilisations:traceability_apur.cas2b", { interne: fmtAmt(u.creditInterieurUtilise), paiement: fmtAmt(u.paiementEntreprise) })}</p>
-                  )}
-                  {(u.tvaNette ?? 0) < 0 && (
-                    <p className="flex items-center gap-2"><TrendingUp className="h-4 w-4 text-emerald-600" /> {t("utilisations:traceability_apur.cas3", { montant: fmtAmt(u.reportANouveau) })}</p>
                   )}
                 </div>
               </div>
             </CardContent>
           </Card>
-        )}
-
-        {/* Stock TVA */}
-        {isTVA && (role === "DGTCP" || role === "ADMIN_SI") && tvaStock.length > 0 && u.statut !== "APUREE" && (
-          <ListeRepliable
-            title={<><Info className="h-5 w-5 text-primary" /> {t("utilisations:stock_tva.title", { total: fmtAmt(totalStockDisponible) })}</>}
-            items={tvaStock}
-            head={
-              <TableRow>
-                <TableHead>{t("utilisations:stock_tva.col_declaration")}</TableHead>
-                <TableHead>{t("utilisations:stock_tva.col_initial")}</TableHead>
-                <TableHead>{t("utilisations:stock_tva.col_consomme")}</TableHead>
-                <TableHead>{t("utilisations:stock_tva.col_restant")}</TableHead>
-                <TableHead>{t("utilisations:stock_tva.col_date")}</TableHead>
-                <TableHead>{t("utilisations:stock_tva.col_epuise")}</TableHead>
-              </TableRow>
-            }
-            row={(x) => (
-              <TableRow key={x.id} className={isStockTvaEpuise(x) ? "opacity-50" : ""}>
-                <TableCell className="font-medium">{x.numeroDeclaration || t("utilisations:stock_tva.util_fallback")}</TableCell>
-                <TableCell>{fmtAmt(x.montantInitial)}</TableCell>
-                <TableCell>{fmtAmt(x.montantConsomme)}</TableCell>
-                <TableCell className="font-bold">{fmtAmt(x.montantRestant)}</TableCell>
-                <TableCell>{formatDate(x.dateCreation)}</TableCell>
-                <TableCell>{isStockTvaEpuise(x) ? <XCircle className="h-4 w-4 text-destructive" aria-label={t("utilisations:stock_tva.col_epuise")} /> : null}</TableCell>
-              </TableRow>
-            )}
-          />
         )}
 
         {/* Documents */}
@@ -1318,7 +1268,7 @@ const UtilisationDetail = () => {
                     setShowQDgi(true);
                   }}><FileText className="h-4 w-4 me-2" /> {u.quittanceDgi ? t("utilisations:quittance_dgi.modifier") : t("utilisations:quittance_dgi.deposer")}</Button>
                 )}
-                {canDGTCPApurer && <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => { setShowApur(true); setApurMontant(""); }}><CircleDollarSign className="h-4 w-4 me-2" /> {t("utilisations:actions.proceder_apurement")}</Button>}
+                {canDGTCPApurer && <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setShowApur(true)}><CircleDollarSign className="h-4 w-4 me-2" /> {t("utilisations:actions.proceder_apurement")}</Button>}
                 {canRejetTemp && <Button variant="outline" className="text-amber-600 border-amber-300" onClick={() => { setShowRejet(true); setRejetMotif(""); setRejetDocs([]); }}><AlertTriangle className="h-4 w-4 me-1" /> {t("utilisations:actions.rejet_temp")}</Button>}
                 {canReject && <Button variant="destructive" onClick={() => handleStatut("REJETEE")} disabled={actionLoading}><XCircle className="h-4 w-4 me-2" /> {t("utilisations:actions.rejeter_definitivement")}</Button>}
               </div>
@@ -1733,52 +1683,23 @@ const UtilisationDetail = () => {
           <DialogHeader><DialogTitle>{t("utilisations:apurement_dialog.title", { ref: displayRef(u) })}</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">{t("utilisations:apurement_dialog.intro")}</p>
-            {tvaStock.length > 0 && (
-              <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-sm">
-                <p className="font-semibold text-blue-800 mb-1">{t("utilisations:apurement_dialog.stock_title", { total: fmtAmt(totalStockDisponible) })}</p>
-                <div className="text-xs text-blue-600 space-y-0.5">
-                  {tvaStock.filter(x => !isStockTvaEpuise(x)).map(x => (
-                    <div key={x.id}>{x.numeroDeclaration || t("utilisations:stock_tva.util_fallback")} : {fmtAmt(x.montantRestant)}</div>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="p-3 rounded-lg bg-muted text-sm">
-              <div className="flex justify-between"><span>{t("utilisations:apurement_dialog.tva_collectee_label")}</span><span className="font-semibold">{fmtAmt(u.montantTVAInterieure)}</span></div>
-            </div>
-            <div>
-              <Label>{t("utilisations:apurement_dialog.tva_ded_label")} *</Label>
-              <Input type="number" step="0.01" min="0" max={totalStockDisponible} value={apurMontant} onChange={e => setApurMontant(e.target.value)} />
-              {/* Le serveur refuse au-delà du stock : le dire avant l'envoi. */}
-              {apurDepasseStock && (
-                <p className="text-xs text-destructive mt-1">{t("utilisations:apurement_dialog.depasse_stock", { disponible: fmtAmt(totalStockDisponible) })}</p>
-              )}
-            </div>
-            {apurMontant && u.montantTVAInterieure != null && (() => {
-              const tvaNette = u.montantTVAInterieure - Number(apurMontant);
+            {(() => {
+              // Aperçu indicatif : la TVA est retirée telle quelle du crédit intérieur ; le serveur recalcule.
+              const a = apercuApurementTva(u.montantTVAInterieure, cert?.soldeTVA);
               return (
                 <div className="p-3 rounded-lg border space-y-1 text-sm">
-                  <div className="flex justify-between"><span>{t("utilisations:apurement_dialog.tva_collectee_short")}</span><span>{fmtAmt(u.montantTVAInterieure)}</span></div>
-                  <div className="flex justify-between"><span>{t("utilisations:apurement_dialog.tva_ded_short")}</span><span>- {fmtAmt(Number(apurMontant))}</span></div>
-                  <div className="border-t pt-1 flex justify-between font-bold">
-                    <span>{t("utilisations:apurement_dialog.tva_nette_short")}</span>
-                    <span className={tvaNette > 0 ? "text-destructive" : tvaNette < 0 ? "text-emerald-600" : ""}>{fmtAmt(tvaNette)}</span>
-                  </div>
-                  {tvaNette === 0 && <p className="text-xs text-muted-foreground mt-1">{t("utilisations:apurement_dialog.cas1_short")}</p>}
-                  {tvaNette > 0 && (
-                    <p className="text-xs text-amber-600 mt-1">
-                      {cert && (cert.soldeTVA ?? 0) < tvaNette
-                        ? t("utilisations:apurement_dialog.cas2_with_cash", { montant: fmtAmt(tvaNette - (cert.soldeTVA ?? 0)) })
-                        : t("utilisations:apurement_dialog.cas2_short")}
-                    </p>
-                  )}
-                  {tvaNette < 0 && <p className="text-xs text-emerald-600 mt-1">{t("utilisations:apurement_dialog.cas3_short", { montant: fmtAmt(Math.abs(tvaNette)) })}</p>}
+                  <div className="flex justify-between"><span>{t("utilisations:apurement_dialog.tva")}</span><span className="font-semibold">{fmtAmt(a.tva)}</span></div>
+                  <div className="flex justify-between"><span>{t("utilisations:apurement_dialog.solde_avant")}</span><span>{cert ? fmtAmt(cert.soldeTVA) : "—"}</span></div>
+                  <div className="flex justify-between"><span>{t("utilisations:apurement_dialog.credit_utilise")}</span><span>− {fmtAmt(a.creditUtilise)}</span></div>
+                  <div className="flex justify-between"><span>{t("utilisations:apurement_dialog.paiement_entreprise")}</span><span className={a.paiementEntreprise > 0 ? "text-amber-600 font-semibold" : ""}>{fmtAmt(a.paiementEntreprise)}</span></div>
+                  <div className="border-t pt-1 flex justify-between font-bold"><span>{t("utilisations:apurement_dialog.solde_apres")}</span><span>{cert ? fmtAmt(a.soldeApres) : "—"}</span></div>
+                  {a.paiementEntreprise > 0 && <p className="text-xs text-amber-600 mt-1">{t("utilisations:apurement_dialog.paiement_requis", { montant: fmtAmt(a.paiementEntreprise) })}</p>}
                 </div>
               );
             })()}
             <DialogFooter>
               <Button variant="outline" onClick={() => setShowApur(false)}>{t("utilisations:apurement_dialog.cancel")}</Button>
-              <Button disabled={apurLoading || !apurMontant || Number(apurMontant) < 0 || apurDepasseStock} onClick={handleApurement}>
+              <Button disabled={apurLoading} onClick={handleApurement}>
                 {apurLoading && <Loader2 className="h-4 w-4 animate-spin me-2" />} {t("utilisations:apurement_dialog.confirm")}
               </Button>
             </DialogFooter>

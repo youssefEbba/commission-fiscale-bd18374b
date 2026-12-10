@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "Transfert Douane → Intérieur",
-    "subtitle": "Renonciation aux importations — transfert vers TVA déductible sur cordon douanier",
+    "subtitle": "Renonciation aux importations — transfert du reste de TVA déductible du cordon vers le crédit intérieur",
     "search_placeholder": "Rechercher par certificat...",
     "empty": "Aucun transfert",
     "all_statuses": "Tous les statuts",
@@ -25,7 +25,7 @@
   "detail": {
     "title": "Transfert {{ref}}",
     "title_short": "Transferts — Détail",
-    "subtitle": "Renonciation aux importations — transfert vers TVA déductible sur cordon douanier",
+    "subtitle": "Renonciation aux importations — transfert du reste de TVA déductible du cordon vers le crédit intérieur",
     "back": "Retour",
     "back_to_list": "Retour à la liste",
     "refresh": "Actualiser",
@@ -179,8 +179,8 @@
     "toast_vise": "Visa enregistré",
     "confirm_title": "Approbation du transfert — action irréversible",
     "confirm_intro": "Votre approbation enregistre le dernier visa et exécute immédiatement l'écriture :",
-    "effet_quota": "diminution du quota de TVA à l'importation (solde Cordon) ;",
-    "effet_stock": "alimentation du stock de TVA déductible ;",
+    "effet_quota": "crédit extérieur ramené à zéro : soldes des droits et taxes douaniers ramenés à zéro (non transférés) ;",
+    "effet_stock": "versement du reste de TVA du cordon au crédit intérieur ;",
     "effet_cloture": "clôture des opérations douanières en cours.",
     "irreversible": "Cette écriture ne peut pas être annulée.",
     "confirm_check": "Je confirme avoir pris connaissance des effets financiers et j'approuve ce transfert.",
