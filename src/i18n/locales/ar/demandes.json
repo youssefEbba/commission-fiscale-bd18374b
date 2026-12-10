@@ -135,7 +135,8 @@
       "missing_roles": "ناقص: {{roles}}",
       "blocked_first_title": "⏳ في انتظار تأشيرة {{role}}",
       "blocked_first_description": "يجب على {{role}} التأشير على هذا الطلب أولاً.",
-      "adopt_requires_en_validation": "متاح عندما يكون الملف قيد المصادقة."
+      "adopt_requires_en_validation": "متاح عندما يكون الملف قيد المصادقة.",
+      "tresor_dernier": "تؤشر الخزينة في الأخير: في انتظار تأشيرة {{roles}}."
     },
     "reclamations": {
       "title": "الشكاوى",

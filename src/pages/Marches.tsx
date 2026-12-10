@@ -38,6 +38,8 @@ import { canEditMarche } from "@/lib/marcheEditability";
 import { marcheConventionIds } from "@/lib/conventionEditability";
 import { OrderedMultiSelect } from "@/components/ui/ordered-multi-select";
 import ConventionCreateDialog from "@/components/conventions/ConventionCreateDialog";
+import { MontantsContratFields } from "@/components/common/MontantsContratFields";
+import { erreurMontants, montantsDepuis, montantsPayload, type MontantsContrat } from "@/lib/montantsContrat";
 
 const STATUT_COLORS = MARCHE_STATUT_COLORS;
 
@@ -61,6 +63,7 @@ const Marches = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<MarcheDto | null>(null);
   const [form, setForm] = useState<CreateMarcheRequest>({ conventionId: 0, numeroMarche: "", intitule: "", dateSignature: "", montantContratHt: undefined, statut: "EN_COURS" });
+  const [montants, setMontants] = useState<MontantsContrat>(() => montantsDepuis());
   const [submitting, setSubmitting] = useState(false);
   /** Conventions du marché, la principale en tête (= conventionId). */
   const [convIds, setConvIds] = useState<number[]>([]);
@@ -144,6 +147,7 @@ const Marches = () => {
 
   const openCreate = () => {
     setEditing(null);
+    setMontants(montantsDepuis());
     setForm({ conventionId: 0, demandeCorrectionId: undefined, numeroMarche: "", intitule: "", dateSignature: "", montantContratHt: undefined, montantContratTtc: undefined, deviseOrigine: "MRU", statut: "EN_COURS", typeMarche: null, dureeExecution: "" });
     setConvIds([]);
     setDialogOpen(true);
@@ -153,6 +157,7 @@ const Marches = () => {
   const openEdit = (m: MarcheDto) => {
     if (!canEditMarche(m.statut)) return;
     setEditing(m);
+    setMontants(montantsDepuis(m));
     setForm({
       conventionId: m.conventionId || 0,
       numeroMarche: m.numeroMarche || "",
@@ -298,8 +303,14 @@ const Marches = () => {
       toast({ title: errTitle, description: t("marches:form.errors.numero_required"), variant: "destructive" });
       return;
     }
-    if (form.montantContratHt == null || isNaN(form.montantContratHt)) {
+    if (montants.ht == null || isNaN(montants.ht)) {
       toast({ title: errTitle, description: t("marches:form.errors.montant_required"), variant: "destructive" });
+      return;
+    }
+    // HT + crédit d'impôt = TTC : trois montants discordants ne partent pas (400 serveur sinon).
+    const erreurM = erreurMontants(montants);
+    if (erreurM) {
+      toast({ title: errTitle, description: t(`marches:montants.erreur_${erreurM}`), variant: "destructive" });
       return;
     }
     if ((!editing || isAdministration) && convIds.length === 0) {
@@ -313,8 +324,10 @@ const Marches = () => {
       payload.conventionId = convIds[0];
       payload.conventionIds = [...convIds];
     }
-    if (payload.montantContratHt == null) delete payload.montantContratHt;
-    if (payload.montantContratTtc == null) delete payload.montantContratTtc;
+    delete payload.montantContratHt;
+    delete payload.montantContratTtc;
+    delete payload.montantCreditImpot;
+    Object.assign(payload, montantsPayload(montants));
     // Texte libre : vide = effacé en modification, omis à la création.
     const duree = payload.dureeExecution?.trim();
     if (duree) payload.dureeExecution = duree;
@@ -626,17 +639,8 @@ const Marches = () => {
               <p className="text-xs text-muted-foreground">{t("marches:form.date_signature_hint")}</p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <div className="space-y-2">
-                <Label>{t("marches:form.montant_required")}</Label>
-                <Input type="number" step="0.01" value={form.montantContratHt ?? ""} onChange={e => setForm(f => ({ ...f, montantContratHt: e.target.value ? parseFloat(e.target.value) : undefined }))} placeholder={t("marches:form.montant_placeholder")} />
-              </div>
-              <div className="space-y-2">
-                <Label>{t("marches:form.montant_ttc")}</Label>
-                <Input type="number" step="0.01" value={form.montantContratTtc ?? ""} onChange={e => setForm(f => ({ ...f, montantContratTtc: e.target.value ? parseFloat(e.target.value) : undefined }))} placeholder={t("marches:form.montant_placeholder")} />
-              </div>
-              {/* Pas de choix de devise : le serveur n'enregistre pas de devise de marché, les montants sont en MRU. */}
-            </div>
+            {/* HT + crédit d'impôt = TTC. Pas de choix de devise : les montants de marché sont en MRU. */}
+            <MontantsContratFields idPrefix="marche-montants" value={montants} onChange={setMontants} htRequired />
             <div className="space-y-2">
               <Label>{t("marches:fields.duree_execution")}</Label>
               <Input maxLength={100} value={form.dureeExecution ?? ""} onChange={e => setForm(f => ({ ...f, dureeExecution: e.target.value }))} placeholder={t("marches:form.duree_execution_placeholder")} />

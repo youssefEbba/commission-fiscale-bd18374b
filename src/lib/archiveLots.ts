@@ -202,7 +202,9 @@ function axeInterieurRejoue(s: SoldesSource): SoldeAxe {
 
 /** Détail du calcul des deux soldes d'un crédit (lot ou relevé unitaire), et du stock de TVA déductible. */
 export function soldesDetail(s: SoldesSource): { douanier: SoldeAxe; interieur: SoldeAxe; stock: StockTvaDetail | null } {
-  const rejoue = s.stockTvaDeduit != null;
+  // Rejeu avec stock de TVA déductible : seulement pour des valeurs non nulles. Depuis la règle de la
+  // Commission fiscale, le serveur renvoie 0 : l'intérieur suit alors crédit + transfert reçu − utilisations.
+  const rejoue = [s.stockTvaEntrees, s.stockTvaDeduit, s.stockTvaRestant].some((v) => v != null && Math.abs(Number(v)) > SOLDE_TOLERANCE);
   return {
     douanier: axe(s.creditDouanier ?? 0, s.totalUtilisationsDouane, s.sortieTransfert ?? 0, -1, s.soldeDouanierCalcule, s.soldeDouanierDeclare),
     interieur: rejoue

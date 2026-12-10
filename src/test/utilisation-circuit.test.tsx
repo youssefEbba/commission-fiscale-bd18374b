@@ -93,7 +93,8 @@ describe("correction des montants par le Président", () => {
 
   it("valeurs actuelles : douane droits = total − TVA ; TVA = montant et déductible", () => {
     expect(montantsPresidentActuels(douane)).toEqual({ a: 700, b: 300 });
-    expect(montantsPresidentActuels({ type: "TVA_INTERIEURE", montantTVAInterieure: 500, tvaDeductibleUtilisee: 120 } as UtilisationCreditDto)).toEqual({ a: 500, b: 120 });
+    // TVA intérieure : seul le montant de TVA se corrige (plus de TVA déductible soustraite).
+    expect(montantsPresidentActuels({ type: "TVA_INTERIEURE", montantTVAInterieure: 500, tvaDeductibleUtilisee: 120 } as UtilisationCreditDto)).toEqual({ a: 500, b: null });
   });
 
   it("corps : seuls les champs modifiés, motif obligatoire, douane à la baisse seulement", () => {
@@ -102,7 +103,8 @@ describe("correction des montants par le Président", () => {
     expect(buildMontantsPresidentBody("DOUANIER", act, { a: 600, b: 300, motif: " " }).erreur).toBe("motif");
     expect(buildMontantsPresidentBody("DOUANIER", act, { a: 800, b: 300, motif: "x" }).erreur).toBe("hausse_douane");
     expect(buildMontantsPresidentBody("DOUANIER", act, { a: 600, b: 300, motif: " Erreur de taux " }).body).toEqual({ droitsImputes: 600, motif: "Erreur de taux" });
-    expect(buildMontantsPresidentBody("TVA_INTERIEURE", act, { a: 900, b: 250, motif: "x" }).body).toEqual({ montantTVA: 900, tvaDeductibleUtilisee: 250, motif: "x" });
+    expect(buildMontantsPresidentBody("TVA_INTERIEURE", act, { a: 900, b: 250, motif: "x" }).body).toEqual({ montantTVA: 900, motif: "x" });
+    expect(buildMontantsPresidentBody("TVA_INTERIEURE", { a: 900, b: null }, { a: 900, b: 250, motif: "x" }).erreur).toBe("inchange");
   });
 
   it("mention des PDF : « ramené » à la baisse, « porté » à la hausse, avec le motif", () => {

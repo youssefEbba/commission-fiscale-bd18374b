@@ -1,7 +1,6 @@
 import { CERTIFICAT_STATUT_COLORS, UTILISATION_STATUT_COLORS } from "@/lib/statutColors";
 import { DROITS } from "@/lib/droitsActions";
 import EquipementsBanner from "@/components/equipements/EquipementsBanner";
-import { isStockTvaEpuise } from "@/lib/tvaStock";
 import AvenantsCertificatCard from "@/components/avenants/AvenantsCertificatCard";
 import { useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
@@ -15,7 +14,7 @@ import AdminCorrectionCard, { type AdminCorrectionField } from "@/components/adm
 import {
   certificatCreditApi, CertificatCreditDto, CertificatStatut,
   utilisationCreditApi, UtilisationCreditDto, UtilisationStatut,
-  documentRequirementApi, DocumentDto, TvaDeductibleStockDto,
+  documentRequirementApi, DocumentDto,
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -23,15 +22,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ListeRepliable } from "@/components/ui/liste-repliable";
 import { peutSoumettreUtilisation } from "@/lib/droitsUtilisation";
-import { Archive, ArrowLeft, Award, Loader2, Landmark, CalendarDays, Building2, CreditCard, FileText, Plus, Eye, CheckCircle2, XCircle, Info } from "lucide-react";
+import { Archive, ArrowLeft, Award, Loader2, Landmark, CalendarDays, Building2, CreditCard, FileText, Plus, Eye, CheckCircle2, Info } from "lucide-react";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { tStatutCertificat, tStatutUtilisation, tTypeDocument, tTvaStockSource, tDocRequirementLabel } from "@/i18n/enums";
+import { tStatutCertificat, tStatutUtilisation, tTypeDocument, tDocRequirementLabel } from "@/i18n/enums";
 import { formatAmount, formatDate } from "@/i18n/format";
 import { displayRef } from "@/lib/displayRef";
 import { canCorrectCertificatField, type UtilisationPresence } from "@/lib/certificatEditability";
 import { canManageArchiveCredit } from "@/lib/archiveCreditGestion";
+import { resultatDebitVisible } from "@/lib/utilisationCircuit";
 import { ArchiveCreditActions } from "@/components/archive/ArchiveCreditActions";
 
 const STATUT_COLORS_CERT = CERTIFICAT_STATUT_COLORS;
@@ -49,7 +48,6 @@ const CertificatDetail = () => {
   const [utilisations, setUtilisations] = useState<UtilisationCreditDto[]>([]);
   const [utilisationPresence, setUtilisationPresence] = useState<UtilisationPresence>("unknown");
   const [loading, setLoading] = useState(true);
-  const [tvaStock, setTvaStock] = useState<TvaDeductibleStockDto[]>([]);
   // Relit la fiche après une correction du rattachement (crédit repris de l'archive).
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -105,11 +103,8 @@ const CertificatDetail = () => {
     Promise.allSettled([
       fetchCert(),
       fetchUtilisations(),
-      role === "DGTCP" || role === "ADMIN_SI" || role === "ENTREPRISE"
-        ? certificatCreditApi.getTvaStock(certId)
-        : Promise.resolve([] as TvaDeductibleStockDto[]),
     ])
-      .then(([certResult, utilsResult, stockResult]) => {
+      .then(([certResult, utilsResult]) => {
         if (certResult.status !== "fulfilled") {
           throw certResult.reason;
         }
@@ -117,12 +112,10 @@ const CertificatDetail = () => {
         setCertificat(certResult.value);
         setUtilisations(utilsResult.status === "fulfilled" ? utilsResult.value : []);
         setUtilisationPresence(utilsResult.status === "fulfilled" ? (utilsResult.value.length ? "present" : "none") : "unknown");
-        setTvaStock(stockResult.status === "fulfilled" ? stockResult.value : []);
       })
       .catch(() => {
         setCertificat(null);
         setUtilisations([]);
-        setTvaStock([]);
         toast({ title: t("common:states.error"), description: t("certificats:detail.load_error"), variant: "destructive" });
       })
       .finally(() => setLoading(false));
@@ -405,63 +398,21 @@ const CertificatDetail = () => {
 
         {/* Indicateurs */}
         {c.statut === "OUVERT" && (
-          <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {(() => {
-              const liquidees = utilisations.filter(u => u.type === "DOUANIER" && u.statut === "LIQUIDEE");
-              const apurees = utilisations.filter(u => u.type === "TVA_INTERIEURE" && u.statut === "APUREE");
-              const totalStock = tvaStock.reduce((s, t) => s + t.montantRestant, 0);
+              const liquidees = utilisations.filter(u => u.type === "DOUANIER" && resultatDebitVisible(u));
+              const apurees = utilisations.filter(u => u.type === "TVA_INTERIEURE" && resultatDebitVisible(u));
               const totalCash = apurees.reduce((s, u) => s + (u.paiementEntreprise ?? 0), 0);
-              const totalReport = apurees.reduce((s, u) => s + (u.reportANouveau ?? 0), 0);
               return (
                 <>
                   <Card className="text-center"><CardContent className="pt-4 pb-3"><p className="text-xs text-muted-foreground">{t("certificats:detail.indicators.importations_liquidees")}</p><p className="text-2xl font-bold">{liquidees.length}</p></CardContent></Card>
                   <Card className="text-center"><CardContent className="pt-4 pb-3"><p className="text-xs text-muted-foreground">{t("certificats:detail.indicators.apurements")}</p><p className="text-2xl font-bold">{apurees.length}</p></CardContent></Card>
-                  <Card className="text-center"><CardContent className="pt-4 pb-3"><p className="text-xs text-muted-foreground">{t("certificats:detail.indicators.stock_tva")}</p><p className="text-xl lg:text-2xl font-bold tabular-nums [overflow-wrap:anywhere] text-blue-600">{formatAmount(totalStock)}</p></CardContent></Card>
                   <Card className="text-center"><CardContent className="pt-4 pb-3"><p className="text-xs text-muted-foreground">{t("certificats:detail.indicators.paiement_cash")}</p><p className="text-xl lg:text-2xl font-bold tabular-nums [overflow-wrap:anywhere] text-amber-600">{formatAmount(totalCash)}</p></CardContent></Card>
-                  <Card className="text-center"><CardContent className="pt-4 pb-3"><p className="text-xs text-muted-foreground">{t("certificats:detail.indicators.reports")}</p><p className="text-xl lg:text-2xl font-bold tabular-nums [overflow-wrap:anywhere] text-emerald-600">{formatAmount(totalReport)}</p></CardContent></Card>
-                  <Card className="text-center"><CardContent className="pt-4 pb-3"><p className="text-xs text-muted-foreground">{t("certificats:detail.indicators.utilisations_cours")}</p><p className="text-2xl font-bold">{utilisations.filter(u => !["LIQUIDEE", "APUREE", "REJETEE", "CLOTUREE"].includes(u.statut)).length}</p></CardContent></Card>
+                  <Card className="text-center"><CardContent className="pt-4 pb-3"><p className="text-xs text-muted-foreground">{t("certificats:detail.indicators.utilisations_cours")}</p><p className="text-2xl font-bold">{utilisations.filter(u => !resultatDebitVisible(u) && u.statut !== "REJETEE").length}</p></CardContent></Card>
                 </>
               );
             })()}
           </div>
-        )}
-
-        {/* Stock TVA déductible : liste repliable et paginée */}
-        {tvaStock.length > 0 && (
-          <ListeRepliable
-            title={<><Info className="h-5 w-5 text-primary" />{t("certificats:detail.stock.title", { total: formatAmount(tvaStock.reduce((s, t) => s + t.montantRestant, 0)) })}</>}
-            items={tvaStock}
-            head={
-              <TableRow>
-                <TableHead>{t("certificats:detail.stock.source")}</TableHead>
-                <TableHead>{t("certificats:detail.stock.declaration")}</TableHead>
-                <TableHead>{t("certificats:detail.stock.montant_initial")}</TableHead>
-                <TableHead>{t("certificats:detail.stock.consomme")}</TableHead>
-                <TableHead>{t("certificats:detail.stock.restant")}</TableHead>
-                <TableHead>{t("certificats:detail.stock.date")}</TableHead>
-                <TableHead>{t("utilisations:stock_tva.col_epuise")}</TableHead>
-              </TableRow>
-            }
-            row={(stk) => {
-              const source = stk.source ?? (stk.utilisationDouaneId ? "UTILISATION_DOUANE" : "TRANSFERT_CREDIT");
-              const isTransfert = source === "TRANSFERT_CREDIT";
-              return (
-                <TableRow key={stk.id} className={isStockTvaEpuise(stk) ? "opacity-50" : ""}>
-                  <TableCell>
-                    <Badge variant="outline" className={isTransfert ? "border-amber-500 text-amber-700 bg-amber-50" : "border-blue-500 text-blue-700 bg-blue-50"}>
-                      {tTvaStockSource(source)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="font-medium">{stk.numeroDeclaration || (stk.utilisationDouaneId ? t("certificats:detail.stock.util_short") : "—")}</TableCell>
-                  <TableCell>{formatAmount(stk.montantInitial)}</TableCell>
-                  <TableCell>{formatAmount(stk.montantConsomme)}</TableCell>
-                  <TableCell className="font-bold">{formatAmount(stk.montantRestant)}</TableCell>
-                  <TableCell>{formatDate(stk.dateCreation)}</TableCell>
-                  <TableCell>{isStockTvaEpuise(stk) ? <XCircle className="h-4 w-4 text-destructive" aria-label={t("utilisations:stock_tva.col_epuise")} /> : null}</TableCell>
-                </TableRow>
-              );
-            }}
-          />
         )}
 
         {/* Utilisations */}

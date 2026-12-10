@@ -176,6 +176,10 @@ const MarcheDetail = () => {
               value={formatAmount(marche.montantContratHt, { currency: devise, minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             />
             <Field
+              label={t("marches:montants.credit")}
+              value={formatAmount(marche.montantCreditImpot, { currency: devise, minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            />
+            <Field
               label={t("marches:form.montant_ttc")}
               value={formatAmount(marche.montantContratTtc, { currency: devise, minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             />

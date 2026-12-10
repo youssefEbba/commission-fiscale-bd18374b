@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { isStockTvaEpuise } from "@/lib/tvaStock";
 import { useSmartBack } from "@/hooks/useSmartBack";
-import { ArrowLeft, Loader2, FileText, Building2, Landmark, Award, XCircle } from "lucide-react";
+import { ArrowLeft, Loader2, FileText, Building2, Landmark, Award } from "lucide-react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -166,35 +165,6 @@ export default function CreditFiche() {
               </CardContent>
             </Card>
 
-            {!!(fiche?.tvaStock || []).length && (
-              <Card>
-                <CardHeader className="pb-2"><CardTitle className="text-base">{t("certificats:detail.indicators.stock_tva")}</CardTitle></CardHeader>
-                <CardContent className="p-0">
-                  <Table>
-                    <TableHeader><TableRow>
-                      <TableHead>{t("certificats:detail.stock.declaration")}</TableHead>
-                      <TableHead className="text-end">{t("certificats:detail.stock.montant_initial")}</TableHead>
-                      <TableHead className="text-end">{t("certificats:detail.stock.consomme")}</TableHead>
-                      <TableHead className="text-end">{t("certificats:detail.stock.restant")}</TableHead>
-                      <TableHead>{t("certificats:detail.stock.date")}</TableHead>
-                      <TableHead>{t("utilisations:stock_tva.col_epuise")}</TableHead>
-                    </TableRow></TableHeader>
-                    <TableBody>
-                      {fiche!.tvaStock!.map((s, i) => (
-                        <TableRow key={s.id ?? i} className={isStockTvaEpuise(s) ? "opacity-50" : ""}>
-                          <TableCell>{s.numeroDeclaration || s.source || "—"}</TableCell>
-                          <TableCell className="text-end">{formatAmount(s.montantInitial)}</TableCell>
-                          <TableCell className="text-end">{formatAmount(s.montantConsomme)}</TableCell>
-                          <TableCell className="text-end font-bold">{formatAmount(s.montantRestant)}</TableCell>
-                          <TableCell>{s.dateCreation ? formatDate(s.dateCreation) : "—"}</TableCell>
-                          <TableCell>{isStockTvaEpuise(s) ? <XCircle className="h-4 w-4 text-destructive" aria-label={t("utilisations:stock_tva.col_epuise")} /> : null}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            )}
           </>
         )}
       </div>

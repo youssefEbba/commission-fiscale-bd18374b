@@ -15,6 +15,8 @@ export interface MarcheDto {
   montantContratHt?: number;
   /** Montant TTC du contrat. */
   montantContratTtc?: number;
+  /** Montant du crédit d'impôt : HT + crédit d'impôt = TTC (règle serveur, au centime près). */
+  montantCreditImpot?: number;
   /** Devise du contrat (MRU par défaut). */
   deviseOrigine?: string;
   statut: StatutMarche;
@@ -52,6 +54,8 @@ export interface CreateMarcheRequest {
   montantContratHt?: number;
   /** Montant toutes taxes comprises du contrat. */
   montantContratTtc?: number;
+  /** Montant du crédit d'impôt. Avec deux montants sur trois, le serveur complète le troisième ; 400 s'ils sont discordants. */
+  montantCreditImpot?: number;
   /** Devise des montants (MRU par défaut). */
   deviseOrigine?: string;
   statut?: StatutMarche;

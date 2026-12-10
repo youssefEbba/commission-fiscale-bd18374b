@@ -46,6 +46,8 @@ import { displayRef } from "@/lib/displayRef";
 import { miseEnPlaceDepotRequirements } from "@/lib/certificatEditability";
 import { submitIfDraft, draftOutcomeMessage } from "@/lib/submission";
 import { emettreRecuDepot, recuCibles, soumisDepuis } from "@/lib/recuDepot";
+import { MontantsContratFields } from "@/components/common/MontantsContratFields";
+import { erreurMontants, montantsDepuis, montantsPayload, type MontantsContrat } from "@/lib/montantsContrat";
 
 // Couleurs de badge par statut — décoratives, conservées en dur (cohérence UI cross-module).
 const STATUT_COLORS = CERTIFICAT_STATUT_COLORS;
@@ -110,8 +112,10 @@ const DemandesMiseEnPlace = () => {
   const [docFiles, setDocFiles] = useState<Record<string, File>>({});
   const [uploadingDocs, setUploadingDocs] = useState(false);
   const [linkedMarche, setLinkedMarche] = useState<MarcheDto | null>(null);
-  const [marcheForm, setMarcheForm] = useState<{ numeroMarche?: string; intitule?: string; dateSignature?: string; montantContratHt?: number; montantContratTtc?: number; deviseOrigine?: string }>({ deviseOrigine: "MRU" });
+  const [marcheForm, setMarcheForm] = useState<{ numeroMarche?: string; intitule?: string; dateSignature?: string; deviseOrigine?: string }>({ deviseOrigine: "MRU" });
   const [creatingMarche, setCreatingMarche] = useState(false);
+  /** HT + crédit d'impôt = TTC : deux montants saisis complètent le troisième. */
+  const [marcheMontants, setMarcheMontants] = useState<MontantsContrat>(() => montantsDepuis());
   /** Lit un montant de marché en tolérant les alias de nommage renvoyés par le backend. */
   const marcheMontant = (m: any, kind: "ht" | "ttc"): number | undefined => {
     if (!m) return undefined;
@@ -272,6 +276,11 @@ const DemandesMiseEnPlace = () => {
       errToast(t("mise_en_place:dialogs.create.marche_date_future"));
       return;
     }
+    const erreurM = erreurMontants(marcheMontants);
+    if (erreurM) {
+      errToast(t(`marches:montants.erreur_${erreurM}`));
+      return;
+    }
     setCreatingMarche(true);
     try {
       const created = await marcheApi.create({
@@ -280,8 +289,7 @@ const DemandesMiseEnPlace = () => {
         numeroMarche: marcheForm.numeroMarche.trim(),
         intitule: (marcheForm.intitule ?? correction.intituleMarche)?.trim() || undefined,
         dateSignature: `${marcheForm.dateSignature}T00:00:00Z`,
-        montantContratHt: marcheForm.montantContratHt,
-        montantContratTtc: marcheForm.montantContratTtc,
+        ...montantsPayload(marcheMontants),
         deviseOrigine: marcheForm.deviseOrigine || "MRU",
         statut: "EN_COURS",
       });
@@ -289,11 +297,13 @@ const DemandesMiseEnPlace = () => {
       // Le backend peut ne pas renvoyer les montants : on complète avec les valeurs saisies.
       setLinkedMarche({
         ...created,
-        montantContratHt: marcheMontant(created, "ht") ?? marcheForm.montantContratHt,
-        montantContratTtc: marcheMontant(created, "ttc") ?? marcheForm.montantContratTtc,
+        montantContratHt: marcheMontant(created, "ht") ?? marcheMontants.ht,
+        montantContratTtc: marcheMontant(created, "ttc") ?? marcheMontants.ttc,
+        montantCreditImpot: created.montantCreditImpot ?? marcheMontants.credit,
         deviseOrigine: created.deviseOrigine || marcheForm.deviseOrigine || "MRU",
       });
       setMarcheForm({ deviseOrigine: "MRU" });
+      setMarcheMontants(montantsDepuis());
       okToast(t("mise_en_place:dialogs.create.marche_created"));
     } catch (e) {
       errToast(tErr(e, t("mise_en_place:dialogs.create.marche_create_error")));
@@ -937,6 +947,7 @@ const DemandesMiseEnPlace = () => {
                   <div>{t("mise_en_place:dialogs.create.marche_date_signature")} : <strong>{linkedMarche.dateSignature ? formatDate(linkedMarche.dateSignature) : "—"}</strong></div>
                   <div className="col-span-2">{t("mise_en_place:dialogs.create.marche_intitule")} : <strong>{linkedMarche.intitule || "—"}</strong></div>
                   <div>{t("mise_en_place:dialogs.create.marche_montant")} : <strong>{marcheMontant(linkedMarche, "ht") != null ? formatAmount(marcheMontant(linkedMarche, "ht"), { currency: linkedMarche.deviseOrigine || "MRU" }) : "—"}</strong></div>
+                  <div>{t("mise_en_place:dialogs.create.marche_montant_credit")} : <strong>{linkedMarche.montantCreditImpot != null ? formatAmount(linkedMarche.montantCreditImpot, { currency: linkedMarche.deviseOrigine || "MRU" }) : "—"}</strong></div>
                   <div>{t("mise_en_place:dialogs.create.marche_montant_ttc")} : <strong>{marcheMontant(linkedMarche, "ttc") != null ? formatAmount(marcheMontant(linkedMarche, "ttc"), { currency: linkedMarche.deviseOrigine || "MRU" }) : "—"}</strong></div>
                 </div>
               </div>
@@ -973,21 +984,8 @@ const DemandesMiseEnPlace = () => {
                       onChange={e => setMarcheForm(f => ({ ...f, intitule: e.target.value }))}
                     />
                   </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">{t("mise_en_place:dialogs.create.marche_montant")}</Label>
-                    <Input
-                      type="number" step="0.01"
-                      value={marcheForm.montantContratHt ?? ""}
-                      onChange={e => setMarcheForm(f => ({ ...f, montantContratHt: e.target.value === "" ? undefined : Number(e.target.value) }))}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">{t("mise_en_place:dialogs.create.marche_montant_ttc")}</Label>
-                    <Input
-                      type="number" step="0.01"
-                      value={marcheForm.montantContratTtc ?? ""}
-                      onChange={e => setMarcheForm(f => ({ ...f, montantContratTtc: e.target.value === "" ? undefined : Number(e.target.value) }))}
-                    />
+                  <div className="col-span-2">
+                    <MontantsContratFields idPrefix="mep-marche-montants" value={marcheMontants} onChange={setMarcheMontants} labelClassName="text-xs" />
                   </div>
                   <div className="space-y-1 col-span-2">
                     <Label className="text-xs">{t("mise_en_place:dialogs.create.marche_devise")}</Label>
@@ -999,7 +997,7 @@ const DemandesMiseEnPlace = () => {
                     </Select>
                   </div>
                 </div>
-                <Button size="sm" onClick={handleCreateMarcheInline} disabled={creatingMarche}>
+                <Button size="sm" onClick={handleCreateMarcheInline} disabled={creatingMarche || !!erreurMontants(marcheMontants)}>
                   {creatingMarche && <Loader2 className="h-3 w-3 mr-2 animate-spin" />}
                   {t("mise_en_place:dialogs.create.marche_create_link")}
                 </Button>
@@ -1321,6 +1319,7 @@ const DemandesMiseEnPlace = () => {
                   <div><span className="text-muted-foreground">{t("mise_en_place:dialogs.info.statut")}</span><p className="font-medium">{m.statut}</p></div>
                   <div><span className="text-muted-foreground">{t("mise_en_place:dialogs.info.date_signature")}</span><p>{formatDate(m.dateSignature)}</p></div>
                   <div><span className="text-muted-foreground">{t("mise_en_place:dialogs.info.montant_ht")}</span><p>{formatAmount(m.montantContratHt, { currency: cur })}</p></div>
+                  <div><span className="text-muted-foreground">{t("mise_en_place:dialogs.info.montant_credit")}</span><p>{formatAmount(m.montantCreditImpot, { currency: cur })}</p></div>
                   <div><span className="text-muted-foreground">{t("mise_en_place:dialogs.info.montant_ttc")}</span><p>{formatAmount(m.montantContratTtc, { currency: cur })}</p></div>
                 </div>
               </div>

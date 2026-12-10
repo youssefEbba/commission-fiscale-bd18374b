@@ -143,21 +143,8 @@
     "indicators": {
       "importations_liquidees": "Importations liquidées",
       "apurements": "Apurements réalisés",
-      "stock_tva": "Stock TVA déductible",
       "paiement_cash": "Paiement cash cumulé",
-      "reports": "Reports à nouveau",
       "utilisations_cours": "Utilisations en cours"
-    },
-    "stock": {
-      "title": "Stock TVA déductible — Total disponible : {{total}}",
-      "source": "Origine",
-      "declaration": "Déclaration",
-      "montant_initial": "Montant initial",
-      "consomme": "Consommé",
-      "restant": "Restant",
-      "date": "Date",
-      "etat": "État",
-      "util_short": "Utilisation douanière"
     },
     "utilisations": {
       "title": "Utilisations liées ({{count}})",

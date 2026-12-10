@@ -157,5 +157,14 @@
     "PRESTATION": "Prestation de services",
     "TRAVAUX": "Travaux",
     "non_renseigne": "Non renseigné"
+  },
+  "montants": {
+    "ht": "Montant HT",
+    "credit": "Montant du crédit d'impôt",
+    "ttc": "Montant TTC",
+    "calcule": "Calculé : HT + crédit d'impôt = TTC",
+    "erreur_discordant": "Montant HT + montant du crédit d'impôt doit être égal au montant TTC.",
+    "erreur_ttc_inferieur": "Le montant TTC ne peut pas être inférieur au montant HT.",
+    "erreur_negatif": "Les montants ne peuvent pas être négatifs."
   }
 }

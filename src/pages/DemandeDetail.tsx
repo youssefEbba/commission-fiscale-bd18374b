@@ -19,7 +19,7 @@ import {
   conventionApi, ConventionDto, marcheApi, MarcheDto,
 } from "@/lib/api";
 import { formatAmount } from "@/i18n/format";
-import { hasCreditInterieur, hasCreditExterieur, requiredVisasCorrection, resolveCredits, firstVisaRoleCorrection, requiredPreVisaDocCorrection } from "@/lib/visas";
+import { hasCreditInterieur, hasCreditExterieur, requiredVisasCorrection, resolveCredits, firstVisaRoleCorrection, requiredPreVisaDocCorrection, visasAttendusAvantTresor } from "@/lib/visas";
 import { generateAdoptionLetterPdf, downloadBlob } from "@/lib/adoptionLetterPdf";
 import PresidentSignDialog from "@/components/signatures/PresidentSignDialog";
 import { useToast } from "@/hooks/use-toast";
@@ -468,6 +468,10 @@ const DemandeDetail = () => {
   const isMyRole = (role as string) === r;
   const canVisa = isMyRole && !hasVisa && openRejets.length === 0;
   const canNewRejet = isMyRole && !hasVisa;
+  // Le Trésor vise en dernier, avant le Président : visas encore attendus des autres membres requis.
+  const attenteTresor = (role as string) === "DGTCP" ? visasAttendusAvantTresor(pageVisa.visas, decs, resolveCredits(selected as any)) : [];
+  const tresorBloque = attenteTresor.length > 0;
+  const tresorMessage = tresorBloque ? t("demandes:detail.workflow.tresor_dernier", { roles: attenteTresor.join(", ") }) : "";
 
   return (
     <DashboardLayout>
@@ -733,9 +737,12 @@ const DemandeDetail = () => {
                   {isMyRole && !hasVisa && !["ADOPTEE", "NOTIFIEE", "REJETEE", "ANNULEE"].includes(selected.statut) && (
                     <div className="flex gap-2 mt-2 justify-center">
                       {canVisa && (
-                        <Button variant="outline" size="sm" className="h-7 text-xs" disabled={actionLoading === selected.id} onClick={() => setVisaTarget(selected)}>
+                        <Button variant="outline" size="sm" className="h-7 text-xs" disabled={actionLoading === selected.id || tresorBloque} title={tresorMessage || undefined} onClick={() => setVisaTarget(selected)}>
                           {t("demandes:detail.org_status.apply_visa")}
                         </Button>
+                      )}
+                      {canVisa && tresorBloque && (
+                        <p className="text-amber-700 text-[10px] self-center">{tresorMessage}</p>
                       )}
                       {openRejets.length > 0 && (
                         <p className="text-amber-700 text-[10px] self-center">{t("demandes:detail.org_status.resolve_remaining")}</p>
@@ -1031,14 +1038,17 @@ const DemandeDetail = () => {
                         <p className="mt-1">{t("demandes:detail.workflow.blocked_first_description", { role: firstRole })}</p>
                       </div>
                     ) : (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-2 items-center">
+                        {tresorBloque && !myHasVisa && (
+                          <p className="basis-full text-xs rounded bg-amber-50 border border-amber-200 px-2 py-1 text-amber-800">{tresorMessage}</p>
+                        )}
                         {transitions.filter(tr => !tr.isDecisionFinale && tr.from.includes(selected.statut)).map((tr, idx) => {
                           const isVisaAction = tr.isVisa || tr.to !== "REJETEE";
                           const isRejetAction = tr.to === "REJETEE";
                           if (isVisaAction && (myHasVisa || myOpenRejets.length > 0)) return null;
                           if (isRejetAction && myHasVisa) return null;
                           return (
-                          <Button key={idx} variant={isRejetAction ? "destructive" : "default"} disabled={actionLoading === selected.id} onClick={() => isRejetAction ? openRejectDialog(selected.id) : setVisaTarget(selected)}>
+                          <Button key={idx} variant={isRejetAction ? "destructive" : "default"} disabled={actionLoading === selected.id || (!isRejetAction && tresorBloque)} title={!isRejetAction && tresorBloque ? tresorMessage : undefined} onClick={() => isRejetAction ? openRejectDialog(selected.id) : setVisaTarget(selected)}>
                             {actionLoading === selected.id ? <Loader2 className="h-4 w-4 animate-spin me-1" /> : <tr.icon className="h-4 w-4 me-1" />}
                             {tTransition(tr.labelKey)}
                           </Button>

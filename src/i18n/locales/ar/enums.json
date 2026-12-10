@@ -271,13 +271,6 @@
     "RESOLU": "تم الحل",
     "EXPIRE": "منتهي الصلاحية"
   },
-  "tva_stock_source": {
-    "ENTREPRISE": "مؤسسة",
-    "IMPORT": "استيراد",
-    "CERTIFICAT": "شهادة",
-    "UTILISATION_DOUANE": "استخدام جمركي",
-    "TRANSFERT_CREDIT": "تحويل اعتماد"
-  },
   "affectation_taxe": {
     "AU_CI": "للائتمان الضريبي",
     "A_PAYER": "للدفع"

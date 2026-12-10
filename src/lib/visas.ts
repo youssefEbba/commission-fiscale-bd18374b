@@ -141,3 +141,20 @@ export function allRequiredVisasPosed(
   const required = process === "correction" ? requiredVisasCorrection(d) : requiredVisasCertificat(d);
   return required.every((role) => decisions.some((dec) => dec.role === role && dec.decision === "VISA"));
 }
+
+/**
+ * Le Trésor (DGTCP) vise en dernier, avant le Président : membres requis dont le visa manque encore.
+ * Source : `GET /visas` (lignes requises non posées) quand il est lisible, sinon les décisions déjà chargées.
+ * Le serveur refuse le visa DGTCP en 400 tant que la liste n'est pas vide ; les demandes de pièces restent permises.
+ */
+export function visasAttendusAvantTresor(
+  serveur: { role: string; requis: boolean; pose: boolean }[] | null | undefined,
+  decisions: { role?: string | null; decision?: string | null }[],
+  credits?: CreditsSource | null,
+): VisaOrg[] {
+  const autre = (r: string) => r !== "DGTCP" && r !== "PRESIDENT";
+  if (serveur && serveur.length) {
+    return serveur.filter((v) => v.requis && !v.pose && autre(v.role)).map((v) => v.role as VisaOrg);
+  }
+  return requiredVisasCorrection(credits).filter((r) => autre(r) && !decisions.some((d) => d.role === r && d.decision === "VISA"));
+}

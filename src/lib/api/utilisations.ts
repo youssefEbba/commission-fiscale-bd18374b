@@ -140,10 +140,14 @@ export const utilisationCreditApi = {
     return apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/quittance-dgi`, { method: "POST", rawBody: fd });
   },
   /** DGTCP — apurement TVA. Prérequis : QUITTANCE_DGI_ENREGISTREE. */
-  apurerTVA: (id: number, tvaDeductibleUtilisee: number) =>
+  /**
+   * DGTCP — apurement de la TVA intérieure : la TVA est retirée telle quelle du crédit intérieur (soldeTVA),
+   * sans déduction ; si le solde ne suffit pas, l'entreprise paie le reste. Aucun montant n'est envoyé.
+   */
+  apurerTVA: (id: number) =>
     apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/apurement-tva`, {
       method: "POST",
-      body: { tvaDeductibleUtilisee },
+      body: {},
     }),
   getDocuments: (id: number) => apiFetch<DocumentDto[]>(`/utilisations-credit/${id}/documents`).then(normalizeDocs),
   uploadDocument: (id: number, type: TypeDocumentUtilisation, file: File, modeApposition?: ModeApposition) => {

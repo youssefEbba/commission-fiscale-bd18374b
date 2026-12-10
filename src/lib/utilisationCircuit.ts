@@ -93,24 +93,22 @@ export function etapeSuivante(u: CircuitUtilisation): string | null {
 export interface MontantsPresidentForm {
   /** Douane : droits imputés, à la baisse seulement. TVA : montant de TVA. `null` = champ vidé (valeur gardée). */
   a: number | null;
-  /** Douane : TVA imputée, à la baisse seulement. TVA : TVA déductible utilisée. */
+  /** Douane : TVA imputée, à la baisse seulement. TVA intérieure : sans objet (aucune TVA déductible n'est soustraite). */
   b: number | null;
   motif: string;
 }
 
 /** Valeurs actuelles préremplies : douane = (totalPrisEnCharge − montantTVADouane, montantTVADouane). */
 export function montantsPresidentActuels(
-  u: Pick<UtilisationCreditDto, "type" | "totalPrisEnCharge" | "montantTVADouane" | "montantTVAInterieure" | "tvaDeductibleUtilisee">,
+  u: Pick<UtilisationCreditDto, "type" | "totalPrisEnCharge" | "montantTVADouane" | "montantTVAInterieure">,
 ): { a: number | null; b: number | null } {
   if (u.type === "DOUANIER") {
     const tva = u.montantTVADouane ?? null;
     const total = u.totalPrisEnCharge ?? null;
     return { a: total != null ? Number(total) - Number(tva ?? 0) : null, b: tva != null ? Number(tva) : null };
   }
-  return {
-    a: u.montantTVAInterieure != null ? Number(u.montantTVAInterieure) : null,
-    b: u.tvaDeductibleUtilisee != null ? Number(u.tvaDeductibleUtilisee) : null,
-  };
+  // TVA intérieure : seul le montant de TVA se corrige.
+  return { a: u.montantTVAInterieure != null ? Number(u.montantTVAInterieure) : null, b: null };
 }
 
 export type MontantsPresidentErreur = "motif" | "inchange" | "invalide" | "hausse_douane";
@@ -124,15 +122,16 @@ export function buildMontantsPresidentBody(
   actuels: { a: number | null; b: number | null },
   f: MontantsPresidentForm,
 ): { body: Record<string, number | string> | null; erreur: MontantsPresidentErreur | null } {
+  const douane = type === "DOUANIER";
   const a = f.a;
-  const b = f.b;
+  // TVA intérieure : le second montant n'existe plus (400 serveur s'il est envoyé).
+  const b = douane ? f.b : null;
   if ((a != null && (!Number.isFinite(a) || a < 0)) || (b != null && (!Number.isFinite(b) || b < 0))) {
     return { body: null, erreur: "invalide" };
   }
   const changeA = a != null && a !== actuels.a;
   const changeB = b != null && b !== actuels.b;
   if (!changeA && !changeB) return { body: null, erreur: "inchange" };
-  const douane = type === "DOUANIER";
   if (douane && ((changeA && actuels.a != null && a! > actuels.a) || (changeB && actuels.b != null && b! > actuels.b))) {
     return { body: null, erreur: "hausse_douane" };
   }
@@ -141,9 +140,8 @@ export function buildMontantsPresidentBody(
   if (douane) {
     if (changeA) body.droitsImputes = a!;
     if (changeB) body.tvaImputee = b!;
-  } else {
-    if (changeA) body.montantTVA = a!;
-    if (changeB) body.tvaDeductibleUtilisee = b!;
+  } else if (changeA) {
+    body.montantTVA = a!;
   }
   return { body, erreur: null };
 }
@@ -159,4 +157,31 @@ export function mentionModificationPresident(
   const verbe = montantApres > avant ? "porté" : "ramené";
   const base = `Montant ${verbe} par le Président de ${fmt(avant)} à ${fmt(montantApres)} MRU`;
   return u.motifModificationPresident?.trim() ? `${base} — motif : ${u.motifModificationPresident.trim()}` : base;
+}
+
+// ---- Apurement de la TVA intérieure (règle de la Commission fiscale) ----
+
+/**
+ * Aperçu indicatif de l'apurement : la TVA est retirée telle quelle du crédit intérieur ;
+ * le crédit couvre au plus son solde, l'entreprise paie le reste. Le serveur recalcule et décide.
+ */
+export function apercuApurementTva(montantTva: number | null | undefined, soldeTva: number | null | undefined) {
+  const tva = Math.max(0, Number(montantTva ?? 0));
+  const solde = Math.max(0, Number(soldeTva ?? 0));
+  const creditUtilise = Math.min(tva, solde);
+  return {
+    tva,
+    creditUtilise,
+    paiementEntreprise: Math.round((tva - creditUtilise) * 100) / 100,
+    soldeApres: Math.round((solde - creditUtilise) * 100) / 100,
+  };
+}
+
+/** Quittance DGI : montant proposé à la première saisie = TVA de la demande (modifiable) ; sinon la quittance existante. */
+export function montantQuittanceDgiInitial(
+  u: Pick<UtilisationCreditDto, "montantTVAInterieure" | "montant"> & { quittanceDgi?: { montant?: number | null } | null },
+): string {
+  if (u.quittanceDgi?.montant != null) return String(u.quittanceDgi.montant);
+  const tva = u.montantTVAInterieure ?? u.montant;
+  return tva != null ? String(tva) : "";
 }
