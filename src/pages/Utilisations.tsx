@@ -53,6 +53,7 @@ import { NumerosRepetables } from "@/components/common/NumerosRepetables";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { isAEmettre } from "@/lib/utilisationCircuit";
 import { displayRef } from "@/lib/displayRef";
+import { VALEUR_TAXE_VIDE, lignesTaxesPourEnvoi } from "@/lib/lignesTaxes";
 
 
 const STATUT_COLORS = UTILISATION_STATUT_COLORS;
@@ -70,8 +71,8 @@ const emptyTVA: Partial<CreateUtilisationCreditRequest> = {
 // Lignes par défaut suggérées pour un bulletin de liquidation douanier
 // (libellés sources métier — non destinés à l'affichage : le label provient du référentiel API à l'affichage)
 const DEFAULT_BULLETIN_LIGNES: LigneBulletinRequest[] = [
-  { codeTaxe: "DD", denominationTaxe: "Droit de Douane", typeLigne: "ARTICLE", valeurTaxe: 0, ordre: 1 },
-  { codeTaxe: "TVA", denominationTaxe: "Taxe sur valeur ajoutée", typeLigne: "ARTICLE", valeurTaxe: 0, ordre: 2 },
+  { codeTaxe: "DD", denominationTaxe: "Droit de Douane", typeLigne: "ARTICLE", valeurTaxe: VALEUR_TAXE_VIDE, ordre: 1 },
+  { codeTaxe: "TVA", denominationTaxe: "Taxe sur valeur ajoutée", typeLigne: "ARTICLE", valeurTaxe: VALEUR_TAXE_VIDE, ordre: 2 },
 ];
 
 const Utilisations = () => {
@@ -193,7 +194,7 @@ const Utilisations = () => {
         codeTaxe: tx.codeTaxe,
         denominationTaxe: tx.denominationTaxe,
         typeLigne: "ARTICLE" as TypeLigneTaxe,
-        valeurTaxe: currentValues.get(tx.codeTaxe) ?? 0,
+        valeurTaxe: currentValues.get(tx.codeTaxe) as number,
         ordre: tx.ordreAffichage ?? i + 1,
       }));
       setForm({ ...form, lignes: nextLignes });
@@ -212,7 +213,8 @@ const Utilisations = () => {
       codeTaxe: tx.codeTaxe,
       denominationTaxe: tx.denominationTaxe,
       typeLigne: "ARTICLE" as TypeLigneTaxe,
-      valeurTaxe: 0,
+      // Vide au départ (placeholder « 0 ») : la saisie ne se colle plus derrière un 0.
+      valeurTaxe: VALEUR_TAXE_VIDE,
       ordre: tx.ordreAffichage ?? i + 1,
     }));
   };
@@ -486,6 +488,8 @@ const Utilisations = () => {
 
       // Listes de numéros nettoyées ; l'ancien champ unique n'est plus envoyé seul.
       const body = withNumerosListes(sanitized, form.type ?? createType) as CreateUtilisationCreditRequest;
+      // Une ligne de taxe laissée vide vaut 0.
+      if (body.lignes) body.lignes = lignesTaxesPourEnvoi(body.lignes);
       let target: UtilisationCreditDto;
       if (editingId != null) {
         target = await utilisationCreditApi.update(editingId, body);
@@ -1017,7 +1021,6 @@ const Utilisations = () => {
                           </div>
                           {form.lignes.map((ligne, idx) => {
                             const valNum = Number(ligne.valeurTaxe) || 0;
-                            const isEmpty = ligne.valeurTaxe === undefined || ligne.valeurTaxe === null || (ligne.valeurTaxe as any) === "";
                             const isZero = valNum === 0;
                             const affMissing = !isZero && !ligne.affectation;
                             const setAff = (aff: AffectationTaxe | null) => {
@@ -1031,13 +1034,14 @@ const Utilisations = () => {
                                 <Input className="col-span-2 h-8 text-xs uppercase bg-muted/40" value={ligne.codeTaxe} readOnly />
                                 <Input className="col-span-4 h-8 text-xs bg-muted/40" value={ligne.denominationTaxe} readOnly />
                                 <DecimalInput
-                                  className={`col-span-3 h-8 text-xs ${isEmpty ? "border-destructive focus-visible:ring-destructive bg-destructive/5" : ""}`}
+                                  className="col-span-3 h-8 text-xs"
                                   allowNegative
-                                  placeholder={t("utilisations:create.douane.value_required")}
+                                  zeroAsEmpty
+                                  placeholder="0"
                                   value={ligne.valeurTaxe}
                                   onValueChange={n => {
                                     const next = [...(form.lignes || [])];
-                                    // Vide = valeur requise (bordure rouge) ; 0 = pas d'affectation.
+                                    // Vide = 0 : pas d'affectation.
                                     const newAff = (n ?? 0) === 0 ? null : next[idx].affectation;
                                     next[idx] = { ...next[idx], valeurTaxe: n ?? (undefined as unknown as number), affectation: newAff };
                                     setForm({ ...form, lignes: next });

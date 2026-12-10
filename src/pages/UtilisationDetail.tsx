@@ -59,7 +59,7 @@ import { joinNumeros, numerosDeclaration, numerosFacture } from "@/lib/utilisati
 import { MontantsPresidentDialog } from "@/components/utilisations/MontantsPresidentDialog";
 import {
   carteCertificatVisible, etapeSuivante, peutDeposerQuittanceDgi, peutEnvoyerTresor, peutEtreRejete,
-  peutModifierMontantsPresident, peutTransmettrePresident, resultatDebitVisible, apercuApurementTva,
+  peutModifierMontantsPresident, peutTransmettrePresident, resultatDebitVisible, apercuApurementTva, montantQuittanceDgiInitial,
 } from "@/lib/utilisationCircuit";
 import { displayRef } from "@/lib/displayRef";
 
@@ -1262,7 +1262,8 @@ const UtilisationDetail = () => {
                     setQDgiForm({
                       numeroQuittance: q?.numeroQuittance || "",
                       dateQuittance: q?.dateQuittance ? q.dateQuittance.slice(0, 10) : "",
-                      montant: q?.montant != null ? String(q.montant) : "",
+                      // Première saisie : préremplie avec la TVA de la demande (modifiable).
+                      montant: montantQuittanceDgiInitial(u),
                     });
                     setQDgiFile(null);
                     setShowQDgi(true);

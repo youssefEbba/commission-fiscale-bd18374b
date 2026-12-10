@@ -135,7 +135,8 @@
       "missing_roles": "Manquant : {{roles}}",
       "blocked_first_title": "⏳ En attente du visa {{role}}",
       "blocked_first_description": "Le {{role}} doit viser cette demande en premier.",
-      "adopt_requires_en_validation": "Disponible quand le dossier est en validation."
+      "adopt_requires_en_validation": "Disponible quand le dossier est en validation.",
+      "tresor_dernier": "Le Trésor vise en dernier : en attente du visa de {{roles}}."
     },
     "reclamations": {
       "title": "Réclamations",

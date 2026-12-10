@@ -176,3 +176,12 @@ export function apercuApurementTva(montantTva: number | null | undefined, soldeT
     soldeApres: Math.round((solde - creditUtilise) * 100) / 100,
   };
 }
+
+/** Quittance DGI : montant proposé à la première saisie = TVA de la demande (modifiable) ; sinon la quittance existante. */
+export function montantQuittanceDgiInitial(
+  u: Pick<UtilisationCreditDto, "montantTVAInterieure" | "montant"> & { quittanceDgi?: { montant?: number | null } | null },
+): string {
+  if (u.quittanceDgi?.montant != null) return String(u.quittanceDgi.montant);
+  const tva = u.montantTVAInterieure ?? u.montant;
+  return tva != null ? String(tva) : "";
+}
