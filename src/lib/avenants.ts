@@ -9,7 +9,18 @@ import type {
  * et quels contrôles de saisie appliquer avant l'envoi.
  */
 
-export const STATUTS_AVENANT: StatutAvenant[] = ["DEPOSE", "EN_COURS_TRAITEMENT", "ADOPTE", "APPLIQUE", "REJETE"];
+export const STATUTS_AVENANT: StatutAvenant[] = ["DEPOSE", "EN_COURS_TRAITEMENT", "ADOPTE", "APPLIQUE", "REJETE", "ANNULE"];
+
+/**
+ * Le déposant corrige ou retire son avenant tant que la DGTCP ne l'a pas pris en charge
+ * (le serveur vérifie aussi que l'appelant est bien le déposant).
+ */
+export const peutCorrigerAvenant = (
+  a: Pick<AvenantDto, "statut" | "deposeParUtilisateurId">,
+  userId: number | null | undefined,
+  hasPermission: (p: string) => boolean,
+): boolean =>
+  a.statut === "DEPOSE" && userId != null && a.deposeParUtilisateurId === userId && hasPermission("modification.submit");
 export const TYPES_AVENANT: TypeAvenant[] = ["JURIDIQUE", "CONTRAT", "FINANCIER"];
 
 /** Un avenant ne se dépose que sur un crédit ouvert ou déjà modifié. */

@@ -69,19 +69,25 @@ const DossiersList = () => {
     })),
   });
 
+  // Le marché n'est cherché que pour une demande qui en a un et dont la réponse ne l'inclut pas déjà :
+  // interroger toutes les demandes faisait un 404 (affiché en erreur) pour chaque demande sans marché.
   const marcheQueries = useQueries({
-    queries: correctionIds.map((id) => ({
-      queryKey: ["marche-by-correction", id],
-      queryFn: () => marcheApi.getByCorrection(id).catch(() => null),
-      staleTime: 5 * 60 * 1000,
-    })),
+    queries: correctionIds.map((id, i) => {
+      const correction = correctionQueries[i]?.data;
+      return {
+        queryKey: ["marche-by-correction", id],
+        queryFn: () => marcheApi.getByCorrection(id).catch(() => null),
+        enabled: !!correction?.marcheId && !correction?.marche,
+        staleTime: 5 * 60 * 1000,
+      };
+    }),
   });
 
   const correctionMap = useMemo(() => {
     const map: Record<number, { entreprise?: string; ac?: string; marcheNum?: string; marcheIntitule?: string }> = {};
     correctionIds.forEach((id, i) => {
       const correction = correctionQueries[i]?.data;
-      const marche = marcheQueries[i]?.data;
+      const marche = correction?.marche ?? marcheQueries[i]?.data;
       if (correction) {
         map[id] = {
           entreprise: correction.entrepriseRaisonSociale,

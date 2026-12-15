@@ -14,7 +14,7 @@ import * as XLSX from "xlsx";
 import DOMPurify from "dompurify";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { AI_SERVICE_BASE } from "@/lib/apiConfig";
+import { AI_SERVICE_ACTIF, AI_SERVICE_BASE } from "@/lib/apiConfig";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { formatNumber, formatDateTime } from "@/i18n/format";
@@ -97,10 +97,12 @@ const Simulation = () => {
   const [ofExporting, setOfExporting] = useState(false);
   const [dqeExporting, setDqeExporting] = useState(false);
   const [showResults, setShowResults] = useState(false);
+  // Service installé mais injoignable : on le dit, au lieu d'afficher « aucune offre » comme si de rien n'était.
+  const [serviceInjoignable, setServiceInjoignable] = useState(false);
 
   // Check existing simulation on mount
   useEffect(() => {
-    if (!entrepriseId) { setExistingLoading(false); return; }
+    if (!entrepriseId || !AI_SERVICE_ACTIF) { setExistingLoading(false); return; }
     const checkExisting = async () => {
       try {
         const res = await fetch(`${AI_SERVICE_BASE}/api/simulation/${encodeURIComponent(entrepriseId)}/status`);
@@ -114,7 +116,9 @@ const Simulation = () => {
           if (dqeRes?.ok) setDqeStandard(await dqeRes.json());
           if (ofRes?.ok) setOffreFiscale(await ofRes.json());
         }
-      } catch { /* ignore */ }
+      } catch {
+        setServiceInjoignable(true);
+      }
       setExistingLoading(false);
     };
     checkExisting();
@@ -314,8 +318,19 @@ const Simulation = () => {
           </p>
         </div>
 
+        {(!AI_SERVICE_ACTIF || serviceInjoignable) && (
+          <Card className="border-destructive/40">
+            <CardHeader>
+              <CardTitle className="text-base">{t("simulation:service.indisponible_titre")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground">{t("simulation:service.indisponible_texte")}</p>
+            </CardContent>
+          </Card>
+        )}
+
         {/* ── HOME: show existing results + option to launch new ── */}
-        {step === "home" && (
+        {AI_SERVICE_ACTIF && !serviceInjoignable && step === "home" && (
           <>
             {/* Offre Fiscale Card */}
             {offreFiscale ? (

@@ -18,7 +18,10 @@
     "CREATE": "Création",
     "UPDATE": "Modification",
     "DELETE": "Suppression",
-    "ADMIN_CORRECTION": "Correction administrateur"
+    "ADMIN_CORRECTION": "Correction administrateur",
+    "LOGIN": "Connexion",
+    "LOGIN_ECHEC": "Connexion refusée",
+    "LOGOUT": "Déconnexion"
   },
   "table": {
     "date": "Date",
@@ -27,7 +30,8 @@
     "entity": "Entité",
     "motif": "Motif",
     "details": "Détails",
-    "empty_cell": "—"
+    "empty_cell": "—",
+    "adresse": "Adresse"
   },
   "pagination": {
     "summary": "Page {{current}} / {{total}} ({{count}} entrées)",
@@ -37,5 +41,9 @@
   "toast": {
     "load_error_title": "Erreur",
     "load_error_description": "Impossible de charger les logs"
+  },
+  "vues": {
+    "activite": "Activité",
+    "connexions": "Connexions"
   }
 }

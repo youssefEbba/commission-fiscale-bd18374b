@@ -132,7 +132,8 @@
     "EN_COURS_TRAITEMENT": "En cours de traitement",
     "ADOPTE": "Adopté",
     "APPLIQUE": "Appliqué",
-    "REJETE": "Rejeté"
+    "REJETE": "Rejeté",
+    "ANNULE": "Annulé (retiré)"
   },
   "type_avenant": {
     "JURIDIQUE": "Juridique",

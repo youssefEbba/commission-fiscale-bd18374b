@@ -254,6 +254,8 @@
     "deplier_two": "عرض (سطران)",
     "deplier_few": "عرض ({{count}} أسطر)",
     "deplier_many": "عرض ({{count}} سطرًا)",
-    "deplier_other": "عرض ({{count}} سطر)"
+    "deplier_other": "عرض ({{count}} سطر)",
+    "chargement_echoue": "تعذّر تحميل القائمة. تحقّق من الاتصال ثم أعد المحاولة.",
+    "reessayer": "إعادة المحاولة"
   }
 }

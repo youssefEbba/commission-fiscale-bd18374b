@@ -9,6 +9,7 @@ import {
   forexApi,
   documentRequirementApi, DocumentRequirementDto,
   formatApiErrorMessage,
+  estActif,
 } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -74,12 +75,12 @@ const ConventionCreateDialog = ({ open, onOpenChange, onCreated }: Props) => {
   useEffect(() => {
     if (!open) return;
     setBailleursLoading(true);
-    bailleurApi.getAll().then(setBailleurs).catch(() => {}).finally(() => setBailleursLoading(false));
+    bailleurApi.getAll().then((l) => setBailleurs(l.filter(estActif))).catch(() => {}).finally(() => setBailleursLoading(false));
     setDevisesLoading(true);
     deviseApi.getAll()
       .then((fetched) => {
         const codes = new Set(fetched.map((d) => d.code));
-        setDevises([...fetched, ...DEFAULT_DEVISES.filter((d) => !codes.has(d.code))]);
+        setDevises([...fetched.filter(estActif), ...DEFAULT_DEVISES.filter((d) => !codes.has(d.code))]);
       })
       .catch(() => setDevises(DEFAULT_DEVISES))
       .finally(() => setDevisesLoading(false));

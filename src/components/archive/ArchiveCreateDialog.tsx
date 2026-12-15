@@ -22,6 +22,7 @@ import {
   type BailleurDto,
   type EntrepriseDto,
   type StatutMarche,
+  estActif,
 } from "@/lib/api";
 import { invalidateArchiveRef } from "@/lib/archiveLots";
 
@@ -76,7 +77,7 @@ export function ArchiveCreateDialog({ kind, initial, autoriteId, conventionId, o
     if (kind === "convention") {
       setBailleursLoading(true);
       bailleurApi.getAll()
-        .then((v) => setBailleurs(Array.isArray(v) ? v : []))
+        .then((v) => setBailleurs(Array.isArray(v) ? v.filter(estActif) : []))
         .catch(() => setBailleurs([]))
         .finally(() => setBailleursLoading(false));
     }

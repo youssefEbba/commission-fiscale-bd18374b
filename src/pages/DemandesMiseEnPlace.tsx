@@ -89,6 +89,8 @@ const DemandesMiseEnPlace = () => {
   const [annulLoading, setAnnulLoading] = useState(false);
   const [certificats, setCertificats] = useState<CertificatCreditDto[]>([]);
   const [loading, setLoading] = useState(true);
+  // Échec du chargement : à distinguer d'une liste vide (sinon « aucune demande » s'affiche à tort).
+  const [erreurChargement, setErreurChargement] = useState(false);
   const [search, setSearch] = useState("");
   const [filterStatut, setFilterStatut] = useState<string>("ALL");
   const [actionLoading, setActionLoading] = useState<number | null>(null);
@@ -172,6 +174,7 @@ const DemandesMiseEnPlace = () => {
         data = await certificatCreditApi.getAll();
       }
       setCertificats(data);
+      setErreurChargement(false);
 
       const corrIds = [...new Set(data.map(c => c.demandeCorrectionId).filter(Boolean))] as number[];
       const marcheIds = [...new Set(data.map(c => c.marcheId).filter(Boolean))] as number[];
@@ -187,6 +190,7 @@ const DemandesMiseEnPlace = () => {
       setMarcheCache(Object.fromEntries(marcheResults.filter(Boolean).map(r => [r!.id, r!.data])));
       setEntrepriseCache(Object.fromEntries(entResults.filter(Boolean).map(r => [r!.id, r!.data])));
     } catch {
+      setErreurChargement(true);
       errToast(t("mise_en_place:list.load_error"));
     } finally { setLoading(false); }
   };
@@ -635,7 +639,16 @@ const DemandesMiseEnPlace = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.length === 0 ? (
+                  {erreurChargement ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-8">
+                        <p className="text-sm text-destructive">{t("common:liste.chargement_echoue")}</p>
+                        <Button size="sm" variant="outline" className="mt-3" onClick={() => void fetchCertificats()}>
+                          <RefreshCw className="h-4 w-4 me-1" /> {t("common:liste.reessayer")}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ) : filtered.length === 0 ? (
                     <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">{t("mise_en_place:list.empty")}</TableCell></TableRow>
                   ) : filtered.map((c, rowIdx) => (
                     <ClickableTableRow key={c.id} to={`/dashboard/mise-en-place/${c.id}`}>

@@ -91,6 +91,7 @@ export const AVENANT_STATUT_COLORS: Record<string, string> = {
   ADOPTE: "bg-emerald-100 text-emerald-800",
   APPLIQUE: "bg-green-100 text-green-800",
   REJETE: "bg-red-100 text-red-800",
+  ANNULE: "bg-slate-100 text-slate-700",
 };
 
 export function statutColor(map: Record<string, string>, statut?: string | null): string {

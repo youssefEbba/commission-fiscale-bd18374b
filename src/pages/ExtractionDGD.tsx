@@ -12,7 +12,7 @@ import {
   ArrowLeft, Loader2, CheckCircle, XCircle, Play, RefreshCw, Zap, /*Bot,*/ ArrowRight,
 } from "lucide-react";
 
-import { AI_SERVICE_BASE } from "@/lib/apiConfig";
+import { AI_SERVICE_ACTIF, AI_SERVICE_BASE } from "@/lib/apiConfig";
 
 interface ExtractionFile {
   name: string;
@@ -34,6 +34,9 @@ const ExtractionDGD = () => {
   const [pageTo, setPageTo] = useState<string>("");
 
   const aiFetch = async (path: string, options: RequestInit = {}) => {
+    if (!AI_SERVICE_ACTIF) {
+      throw new Error("Le service d'analyse n'est pas installé sur ce serveur.");
+    }
     return fetch(`${AI_SERVICE_BASE}${path}`, {
       ...options,
       headers: {

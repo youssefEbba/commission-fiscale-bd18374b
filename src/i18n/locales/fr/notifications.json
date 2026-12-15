@@ -30,5 +30,7 @@
     "RATTACHEMENT_TRAITEE": "Décision sur la demande de compte"
   },
   "tab_all": "Toutes",
-  "tab_unread": "Non lues"
+  "tab_unread": "Non lues",
+  "supprimer": "Supprimer la notification",
+  "supprimer_lues": "Supprimer les lues"
 }

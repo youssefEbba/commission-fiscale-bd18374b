@@ -2,9 +2,10 @@
 // « Demandes » regroupe les dépôts : correction, mise en place, utilisations et transferts.
 import type { ElementType } from "react";
 import {
-  Archive, ArrowRightLeft, Award, BarChart3, Briefcase, Building2, ClipboardList, FilePen, FileText, FlaskConical, FolderOpen, Gavel, Handshake, Landmark, LayoutDashboard, PenLine, PieChart, ScrollText, Settings, Smile, Tag, UserCheck, UserPlus, Users,
+  Archive, ArrowRightLeft, Award, Coins, BarChart3, Briefcase, Building2, ClipboardList, FilePen, FileText, FlaskConical, FolderOpen, Gavel, Handshake, Landmark, LayoutDashboard, PenLine, PieChart, ScrollText, Settings, Smile, Tag, UserCheck, UserPlus, Users,
 } from "lucide-react";
 import type { AppRole } from "@/contexts/AuthContext";
+import { AI_SERVICE_ACTIF } from "@/lib/apiConfig";
 
 export interface NavItem {
   labelKey: string;
@@ -48,14 +49,18 @@ export const NAV_ENTRIES: NavEntry[] = [
     roles: ["AUTORITE_CONTRACTANTE", "AUTORITE_UPM", "AUTORITE_UEP", "ENTREPRISE", "DGD", "DGI", "DGB", "DGTCP", "PRESIDENT", "ADMIN_SI"],
     children: [
       { labelKey: "demandes_correction", href: "/dashboard/demandes", icon: FileText, roles: ["AUTORITE_CONTRACTANTE", "AUTORITE_UPM", "AUTORITE_UEP", "ENTREPRISE", "DGD", "DGI", "DGB", "DGTCP", "PRESIDENT", "ADMIN_SI"] },
-      { labelKey: "demandes_mise_en_place", href: "/dashboard/mise-en-place", icon: Award, roles: ["AUTORITE_CONTRACTANTE", "AUTORITE_UPM", "AUTORITE_UEP", "ENTREPRISE", "DGD", "DGI", "DGTCP", "PRESIDENT", "ADMIN_SI"] },
+      // DGB : consultation seule (elle ne vise pas la mise en place).
+      { labelKey: "demandes_mise_en_place", href: "/dashboard/mise-en-place", icon: Award, roles: ["AUTORITE_CONTRACTANTE", "AUTORITE_UPM", "AUTORITE_UEP", "ENTREPRISE", "DGD", "DGI", "DGTCP", "DGB", "PRESIDENT", "ADMIN_SI"] },
       { labelKey: "utilisations", href: "/dashboard/utilisations", icon: Landmark, roles: ["ENTREPRISE", "DGD", "DGTCP", "DGI", "PRESIDENT", "ADMIN_SI"] },
       { labelKey: "transferts", href: "/dashboard/transferts", icon: ArrowRightLeft, roles: ["ENTREPRISE", "DGD", "DGI", "DGTCP", "PRESIDENT", "ADMIN_SI"] },
     ],
   },
   { labelKey: "representants", href: "/dashboard/delegues", icon: UserPlus, roles: ["AUTORITE_CONTRACTANTE"] },
   { labelKey: "certificats", href: "/dashboard/certificats", icon: Award, roles: ["AUTORITE_CONTRACTANTE", "AUTORITE_UPM", "AUTORITE_UEP", "ENTREPRISE", "DGD", "DGI", "DGB", "DGTCP", "PRESIDENT", "ADMIN_SI"] },
-  { labelKey: "simulation", href: "/dashboard/simulation", icon: FlaskConical, roles: ["ENTREPRISE", "ADMIN_SI"] },
+  // Simulation : seulement si le service d'analyse est installé (VITE_AI_SERVICE_URL).
+  ...(AI_SERVICE_ACTIF
+    ? [{ labelKey: "simulation", href: "/dashboard/simulation", icon: FlaskConical, roles: ["ENTREPRISE", "ADMIN_SI"] } as NavItem]
+    : []),
   { labelKey: "reporting", href: "/dashboard/reporting", icon: PieChart, permission: "reporting.view" },
   {
     labelKey: "operations",
@@ -104,6 +109,7 @@ export const NAV_ENTRIES: NavEntry[] = [
       { labelKey: "signatures", href: "/dashboard/signatures", icon: PenLine, roles: ["ADMIN_SI"] },
       { labelKey: "parametres", href: "/dashboard/parametres", icon: Settings, permission: "parametre.manage" },
       { labelKey: "referentiel_taxes", href: "/dashboard/referentiel-taxes", icon: Tag, roles: ["ADMIN_SI"] },
+      { labelKey: "referentiel_financement", href: "/dashboard/referentiel-financement", icon: Coins, roles: ["ADMIN_SI", "PRESIDENT"], permission: "devise.update" },
       { labelKey: "referentiel_secteurs", href: "/dashboard/referentiel-secteurs", icon: Briefcase, roles: ["ADMIN_SI", "PRESIDENT"], permission: "referentiel.secteur.manage" },
       { labelKey: "archive_credits", href: "/dashboard/archive/credits", icon: Archive, roles: ["ADMIN_SI"] },
       { labelKey: "audit", href: "/dashboard/audit", icon: BarChart3, roles: ["ADMIN_SI"] },

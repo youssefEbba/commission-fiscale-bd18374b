@@ -6,17 +6,26 @@ export const bailleurApi = {
   create: (data: CreateBailleurRequest) => apiFetch<BailleurDto>("/bailleurs", { method: "POST", body: data }),
   /** Président / administrateur (`bailleur.update`). */
   update: (id: number, data: UpdateBailleurRequest) => apiFetch<BailleurDto>(`/bailleurs/${id}`, { method: "PUT", body: data }),
+  /** Désactiver le retire des listes de choix, sans toucher à ses conventions (`bailleur.update`). */
+  setActif: (id: number, actif: boolean) => apiFetch<BailleurDto>(`/bailleurs/${id}/actif?actif=${actif}`, { method: "PATCH" }),
   /** Liste des conventions liées à un bailleur (droits convention.view ou convention.view.all). */
   getConventions: (id: number) => apiFetch<ConventionDto[]>(`/bailleurs/${id}/conventions`),
 };
 
 // Devises (référentiel)
-export interface DeviseDto { id: number; code: string; libelle: string; symbole?: string; }
+export interface DeviseDto { id: number; code: string; libelle: string; symbole?: string; actif?: boolean | null; }
+export interface UpdateDeviseRequest { libelle: string; symbole?: string | null; }
+
+/** Une devise ou un bailleur sans `actif` (ancienne réponse) est réputé actif. */
+export const estActif = (x: { actif?: boolean | null }): boolean => x.actif !== false;
 export interface CreateDeviseRequest { code: string; libelle: string; symbole?: string; }
 
 export const deviseApi = {
   getAll: () => apiFetch<DeviseDto[]>("/devises"),
   create: (data: CreateDeviseRequest) => apiFetch<DeviseDto>("/devises", { method: "POST", body: data }),
+  /** Libellé et symbole ; le code est figé (`devise.update`). */
+  update: (id: number, data: UpdateDeviseRequest) => apiFetch<DeviseDto>(`/devises/${id}`, { method: "PUT", body: data }),
+  setActif: (id: number, actif: boolean) => apiFetch<DeviseDto>(`/devises/${id}/actif?actif=${actif}`, { method: "PATCH" }),
 };
 
 // Taux de change

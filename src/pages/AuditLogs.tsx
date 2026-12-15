@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { auditLogApi, AuditLogDto, PageAuditLogDto } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { formatDateTime } from "@/i18n/format";
 import { summarizeAuditSnapshot } from "@/lib/auditSnapshot";
@@ -20,6 +22,24 @@ const ACTION_COLORS: Record<string, string> = {
   UPDATE: "bg-blue-100 text-blue-800",
   DELETE: "bg-red-100 text-red-800",
   ADMIN_CORRECTION: "bg-amber-100 text-amber-900 border border-amber-300",
+  LOGIN: "bg-green-100 text-green-800",
+  LOGIN_ECHEC: "bg-red-100 text-red-800",
+  LOGOUT: "bg-slate-100 text-slate-800",
+};
+
+const ACTIONS_ACTIVITE = ["CREATE", "UPDATE", "DELETE", "ADMIN_CORRECTION"] as const;
+const ACTIONS_CONNEXION = ["LOGIN", "LOGIN_ECHEC", "LOGOUT"] as const;
+type Vue = "activite" | "connexions";
+
+/** Adresse de l'appelant, rangée dans l'instantané d'une ligne de connexion. */
+const adresseDe = (snapshot: unknown): string | null => {
+  if (!snapshot) return null;
+  try {
+    const d = (typeof snapshot === "string" ? JSON.parse(snapshot) : snapshot) as { adresse?: unknown };
+    return typeof d?.adresse === "string" ? d.adresse : null;
+  } catch {
+    return null;
+  }
 };
 
 const AuditLogs = () => {
@@ -31,25 +51,26 @@ const AuditLogs = () => {
   const [page, setPage] = useState(0);
   const [searchUser, setSearchUser] = useState("");
   const [filterAction, setFilterAction] = useState("ALL");
+  const { hasPermission } = useAuth();
+  const voitActivite = hasPermission("security.audit.view");
+  const voitConnexions = hasPermission("security.logins.view");
+  const [vue, setVue] = useState<Vue>(voitActivite || !voitConnexions ? "activite" : "connexions");
+  const actionsDeLaVue: readonly string[] = vue === "connexions" ? ACTIONS_CONNEXION : ACTIONS_ACTIVITE;
 
-  // Mini-helper i18n local : libellés affichés pour les actions d'audit.
-  // Les codes CREATE/UPDATE/DELETE restent inchangés côté API.
-  const tAuditAction = (action: string): string => {
-    if (action === "CREATE" || action === "UPDATE" || action === "DELETE" || action === "ADMIN_CORRECTION") {
-      return t(`audit:actions.${action}`);
-    }
-    return action;
-  };
+  // Libellés affichés pour les actions d'audit ; les codes restent inchangés côté API.
+  const tAuditAction = (action: string): string =>
+    [...ACTIONS_ACTIVITE, ...ACTIONS_CONNEXION].includes(action as never) ? t(`audit:actions.${action}`) : action;
 
   const fetchLogs = async (p = page) => {
     setLoading(true);
     try {
-      const result = await auditLogApi.getAll({
+      const filtres = {
         page: p,
         size: 20,
         username: searchUser || undefined,
         action: filterAction !== "ALL" ? filterAction : undefined,
-      });
+      };
+      const result = vue === "connexions" ? await auditLogApi.getConnexions(filtres) : await auditLogApi.getAll(filtres);
       setData(result);
     } catch {
       toast({
@@ -60,7 +81,13 @@ const AuditLogs = () => {
     } finally { setLoading(false); }
   };
 
-  useEffect(() => { fetchLogs(); }, [page, filterAction]);
+  useEffect(() => { fetchLogs(); }, [page, filterAction, vue]);
+
+  const changerDeVue = (v: string) => {
+    setVue(v as Vue);
+    setFilterAction("ALL");
+    setPage(0);
+  };
 
   const handleSearch = () => { setPage(0); fetchLogs(0); };
 
@@ -81,6 +108,15 @@ const AuditLogs = () => {
           </Button>
         </div>
 
+        {voitActivite && voitConnexions && (
+          <Tabs value={vue} onValueChange={changerDeVue}>
+            <TabsList>
+              <TabsTrigger value="activite">{t("audit:vues.activite")}</TabsTrigger>
+              <TabsTrigger value="connexions">{t("audit:vues.connexions")}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
+
         <div className="flex flex-wrap gap-3">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -99,10 +135,9 @@ const AuditLogs = () => {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">{t("audit:actions.all")}</SelectItem>
-              <SelectItem value="CREATE">{t("audit:actions.CREATE")}</SelectItem>
-              <SelectItem value="UPDATE">{t("audit:actions.UPDATE")}</SelectItem>
-              <SelectItem value="DELETE">{t("audit:actions.DELETE")}</SelectItem>
-              <SelectItem value="ADMIN_CORRECTION">{t("audit:actions.ADMIN_CORRECTION")}</SelectItem>
+              {actionsDeLaVue.map((a) => (
+                <SelectItem key={a} value={a}>{tAuditAction(a)}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -119,7 +154,7 @@ const AuditLogs = () => {
                       <TableHead>{t("audit:table.date")}</TableHead>
                       <TableHead>{t("audit:table.user")}</TableHead>
                       <TableHead>{t("audit:table.action")}</TableHead>
-                      <TableHead>{t("audit:table.entity")}</TableHead>
+                      <TableHead>{vue === "connexions" ? t("audit:table.adresse") : t("audit:table.entity")}</TableHead>
                       <TableHead>{t("audit:table.motif")}</TableHead>
                       <TableHead>{t("audit:table.details")}</TableHead>
                     </TableRow>
@@ -146,7 +181,7 @@ const AuditLogs = () => {
                         </TableCell>
                         {/* Référence lisible du dossier ; à défaut, code JPA brut (non traduit) + identifiant */}
                         <TableCell className="text-muted-foreground">
-                          {log.entityReference
+                          {vue === "connexions" ? (adresseDe(log.objectSnapshot) ?? t("audit:table.empty_cell")) : log.entityReference
                             ? <span className="font-medium text-foreground" title={log.entityType}>{log.entityReference}</span>
                             : <>{log.entityType}{log.entityId ? ` #${log.entityId}` : ""}</>}
                         </TableCell>
@@ -161,7 +196,7 @@ const AuditLogs = () => {
                           )}
                         </TableCell>
                         {(() => {
-                          const resume = summarizeAuditSnapshot(log.objectSnapshot) || log.details || null;
+                          const resume = vue === "connexions" ? null : summarizeAuditSnapshot(log.objectSnapshot) || log.details || null;
                           return (
                             <TableCell className="text-sm text-muted-foreground max-w-sm">
                               {resume ? <span className="line-clamp-2 break-words" title={resume}>{resume}</span> : t("audit:table.empty_cell")}

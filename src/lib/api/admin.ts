@@ -49,7 +49,7 @@ export const adminCorrectionApi = {
 };
 
 // Audit Logs (P8 / Admin)
-export type AuditAction = "CREATE" | "UPDATE" | "DELETE" | "ADMIN_CORRECTION";
+export type AuditAction = "CREATE" | "UPDATE" | "DELETE" | "ADMIN_CORRECTION" | "LOGIN" | "LOGIN_ECHEC" | "LOGOUT";
 
 export interface AuditLogDto {
   id: number;

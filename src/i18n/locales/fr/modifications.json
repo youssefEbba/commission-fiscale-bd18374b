@@ -25,7 +25,9 @@
     "valider": "Valider",
     "rejeter": "Rejeter",
     "appliquer": "Appliquer",
-    "admin_badge": "Substitution"
+    "admin_badge": "Substitution",
+    "modifier": "Modifier",
+    "retirer": "Retirer l'avenant"
   },
   "depot": {
     "title": "Déposer un avenant",
@@ -85,7 +87,8 @@
       "en_cours_financier": "Prochaine étape : le Président valide ou rejette l'avenant. Sa validation créera une demande de correction en brouillon, que l'autorité contractante complétera et soumettra.",
       "en_cours_correction": "La demande de correction de cet avenant suit son circuit habituel. L'avenant sera adopté à l'adoption de la correction, et rejeté si elle est rejetée ou annulée.",
       "adopte": "Prochaine étape : la DGTCP applique l'avenant au crédit.",
-      "applique": "Avenant appliqué : le crédit est passé au statut Modifié."
+      "applique": "Avenant appliqué : le crédit est passé au statut Modifié.",
+      "annule": "Avenant retiré par son déposant : il ne suit plus le circuit."
     },
     "steps_title": "Étapes",
     "steps": {
@@ -150,7 +153,11 @@
     "validation_desc": "L'avenant passera au statut Adopté ; la DGTCP pourra ensuite l'appliquer.",
     "validation_financier_desc": "Une demande de correction pré-remplie sera créée en brouillon pour l'autorité contractante. L'avenant restera en cours de traitement jusqu'à la décision sur cette correction.",
     "rejet_title": "Rejeter l'avenant",
-    "rejet_desc": "Le rejet est définitif. Indiquez le motif communiqué au déposant."
+    "rejet_desc": "Le rejet est définitif. Indiquez le motif communiqué au déposant.",
+    "retrait_title": "Retirer l'avenant",
+    "retrait_desc": "L'avenant passera au statut Annulé et sortira du circuit. Le motif est facultatif.",
+    "modifier_title": "Modifier l'avenant",
+    "modifier_desc": "Possible tant que la DGTCP ne l'a pas pris en charge. Le crédit concerné ne change pas : pour un autre crédit, retirez l'avenant et déposez-en un nouveau."
   },
   "apply": {
     "title": "Appliquer l'avenant",
@@ -199,7 +206,9 @@
     "validation_ok": "Avenant validé.",
     "validation_financier_ok": "Avenant validé : la demande de correction a été créée en brouillon.",
     "rejet_ok": "Avenant rejeté.",
-    "application_ok": "Avenant appliqué au crédit."
+    "application_ok": "Avenant appliqué au crédit.",
+    "retrait_ok": "Avenant retiré.",
+    "modifier_ok": "Avenant modifié."
   },
   "certificat_card": {
     "title": "Avenants ({{count}})",

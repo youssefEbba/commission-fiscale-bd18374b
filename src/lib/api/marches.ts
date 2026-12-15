@@ -214,7 +214,6 @@ export interface CertificatCreditDto extends CertificatRecapFiscal {
   dateMiseEnPlace?: string;
   dateMiseAJour?: string;
   dateValidite?: string;
-  lettreCorrectionId?: number;
   demandeCorrectionId?: number;
   demandeCorrectionNumero?: string;
   /** Référence lisible de la demande de correction d'origine (DC-…). */
@@ -235,7 +234,6 @@ export interface CertificatCreditDto extends CertificatRecapFiscal {
 
 export interface CreateCertificatCreditRequest extends CertificatRecapFiscal {
   entrepriseId: number;
-  lettreCorrectionId?: number;
   demandeCorrectionId?: number;
   dateValidite?: string;
   montantCordon?: number;

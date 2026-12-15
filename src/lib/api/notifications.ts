@@ -22,6 +22,15 @@ export const auditLogApi = {
     searchParams.set("size", String(params?.size ?? 20));
     return apiFetch<PageAuditLogDto>(`/audit-logs?${searchParams.toString()}`);
   },
+  /** Historique des connexions (LOGIN, LOGIN_ECHEC, LOGOUT) — droit security.logins.view. */
+  getConnexions: (params?: { username?: string; action?: string; page?: number; size?: number }) => {
+    const searchParams = new URLSearchParams();
+    if (params?.username) searchParams.set("username", params.username);
+    if (params?.action) searchParams.set("action", params.action);
+    searchParams.set("page", String(params?.page ?? 0));
+    searchParams.set("size", String(params?.size ?? 20));
+    return apiFetch<PageAuditLogDto>(`/audit-logs/connexions?${searchParams.toString()}`);
+  },
 };
 
 // Statut value arrays (i18n via helpers tStatutDemande / tStatutCertificat — cf. `enums.json`)
@@ -121,12 +130,16 @@ export const notificationApi = {
   getUnreadCount: () => apiFetch<number>("/notifications/unread-count"),
   markRead: (id: number) => apiFetch<void>(`/notifications/${id}/read`, { method: "PATCH" }),
   markAllRead: () => apiFetch<void>("/notifications/read-all", { method: "PATCH" }),
+  /** Supprime une notification de l'utilisateur connecté. */
+  remove: (id: number) => apiFetch<void>(`/notifications/${id}`, { method: "DELETE" }),
+  /** Vide les notifications déjà lues ; rend le nombre supprimé. */
+  removeRead: () => apiFetch<{ supprimees: number }>("/notifications?lues=true", { method: "DELETE" }),
 };
 
 // Bailleurs (référentiel)
 export type BailleurCategorie = "NATIONAL" | "MULTILATERAL" | "BILATERAL" | "PRIVE" | "NON_RENSEIGNE";
 export const BAILLEUR_CATEGORIES: BailleurCategorie[] = ["NATIONAL", "MULTILATERAL", "BILATERAL", "PRIVE", "NON_RENSEIGNE"];
-export interface BailleurDto { id: number; nom: string; details?: string; categorie?: BailleurCategorie | null; }
+export interface BailleurDto { id: number; nom: string; details?: string; categorie?: BailleurCategorie | null; actif?: boolean | null; }
 export interface CreateBailleurRequest { nom: string; details?: string; categorie?: BailleurCategorie | null; }
 export interface UpdateBailleurRequest { nom: string; details?: string | null; categorie?: BailleurCategorie | null; }
 

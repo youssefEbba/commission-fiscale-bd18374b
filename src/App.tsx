@@ -65,6 +65,7 @@ const SuiviRattachement = lazy(() => import("./pages/SuiviRattachement"));
 const ArchiveCredits = lazy(() => import("./pages/ArchiveCredits"));
 const ArchiveLotDetail = lazy(() => import("./pages/ArchiveLotDetail"));
 const ReferentielSecteurs = lazy(() => import("./pages/ReferentielSecteurs"));
+const ReferentielFinancement = lazy(() => import("./pages/ReferentielFinancement"));
 const SatisfactionDashboard = lazy(() => import("./pages/SatisfactionDashboard"));
 const SatisfactionEnquetes = lazy(() => import("./pages/SatisfactionEnquetes"));
 const SatisfactionEnqueteReponse = lazy(() => import("./pages/SatisfactionEnqueteReponse"));
@@ -265,6 +266,11 @@ const App = () => (
             <Route path="/dashboard/archive/lots/:id" element={
               <ProtectedRoute allowedRoles={["ADMIN_SI"]}>
                 <ArchiveLotDetail />
+              </ProtectedRoute>
+            } />
+            <Route path="/dashboard/referentiel-financement" element={
+              <ProtectedRoute allowedRoles={["ADMIN_SI", "PRESIDENT"]}>
+                <ReferentielFinancement />
               </ProtectedRoute>
             } />
             <Route path="/dashboard/referentiel-secteurs" element={

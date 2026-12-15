@@ -27,7 +27,8 @@
     "authorize": "Autoriser",
     "refuse": "Refuser",
     "cancel": "Annuler",
-    "create_submit": "Créer et soumettre"
+    "create_submit": "Créer et soumettre",
+    "modifier": "Modifier la demande"
   },
   "common": {
     "yes": "Oui",
@@ -102,7 +103,8 @@
     "authorized": "Sous-traitance autorisée",
     "refused": "Sous-traitance refusée",
     "missing_pieces": "Pièces obligatoires manquantes : {{list}}",
-    "docs_load_error": "Impossible de charger les documents de la sous-traitance"
+    "docs_load_error": "Impossible de charger les documents de la sous-traitance",
+    "modifie": "Demande de sous-traitance modifiée."
   },
   "authorize_dialog": {
     "title": "Autoriser la sous-traitance ?",
@@ -111,5 +113,9 @@
   "refuse_dialog": {
     "title": "Refuser la sous-traitance ?",
     "desc": "La demande de {{sousTraitant}} sur le crédit {{credit}} sera refusée ; l'entreprise devra déposer une nouvelle demande."
+  },
+  "modifier_dialog": {
+    "title": "Modifier la demande {{ref}}",
+    "desc": "Sous-traitant : {{sousTraitant}}. La demande se corrige tant que la DGTCP ne s'est pas prononcée. Pour un autre sous-traitant, révoquez-la puis déposez-en une nouvelle."
   }
 }

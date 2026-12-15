@@ -73,5 +73,9 @@
   "errors": {
     "generic_status": "Erreur {{status}}",
     "export_status": "Erreur: {{status}}"
+  },
+  "service": {
+    "indisponible_titre": "Service de simulation indisponible",
+    "indisponible_texte": "Le service d'analyse automatique n'est pas installé sur ce serveur, ou il ne répond pas. Les demandes se déposent normalement ; seule la simulation est indisponible."
   }
 }

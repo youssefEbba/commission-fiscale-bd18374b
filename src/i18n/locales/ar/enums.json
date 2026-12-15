@@ -132,7 +132,8 @@
     "EN_COURS_TRAITEMENT": "قيد المعالجة",
     "ADOPTE": "معتمد",
     "APPLIQUE": "مطبَّق",
-    "REJETE": "مرفوض"
+    "REJETE": "مرفوض",
+    "ANNULE": "ملغى (مسحوب)"
   },
   "type_avenant": {
     "JURIDIQUE": "قانوني",

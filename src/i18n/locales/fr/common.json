@@ -254,6 +254,8 @@
     "deplier_two": "Afficher ({{count}} lignes)",
     "deplier_few": "Afficher ({{count}} lignes)",
     "deplier_many": "Afficher ({{count}} lignes)",
-    "deplier_other": "Afficher ({{count}} lignes)"
+    "deplier_other": "Afficher ({{count}} lignes)",
+    "chargement_echoue": "La liste n'a pas pu être chargée. Vérifiez la connexion puis réessayez.",
+    "reessayer": "Réessayer"
   }
 }

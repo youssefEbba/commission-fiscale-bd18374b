@@ -18,7 +18,10 @@
     "CREATE": "إنشاء",
     "UPDATE": "تعديل",
     "DELETE": "حذف",
-    "ADMIN_CORRECTION": "تصحيح إداري"
+    "ADMIN_CORRECTION": "تصحيح إداري",
+    "LOGIN": "تسجيل الدخول",
+    "LOGIN_ECHEC": "دخول مرفوض",
+    "LOGOUT": "تسجيل الخروج"
   },
   "table": {
     "date": "التاريخ",
@@ -27,7 +30,8 @@
     "entity": "الكيان",
     "motif": "السبب",
     "details": "التفاصيل",
-    "empty_cell": "—"
+    "empty_cell": "—",
+    "adresse": "العنوان"
   },
   "pagination": {
     "summary": "الصفحة {{current}} / {{total}} ({{count}} عنصر)",
@@ -37,5 +41,9 @@
   "toast": {
     "load_error_title": "خطأ",
     "load_error_description": "تعذر تحميل السجلات"
+  },
+  "vues": {
+    "activite": "النشاط",
+    "connexions": "عمليات الدخول"
   }
 }

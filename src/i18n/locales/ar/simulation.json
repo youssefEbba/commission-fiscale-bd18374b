@@ -73,5 +73,9 @@
   "errors": {
     "generic_status": "خطأ {{status}}",
     "export_status": "خطأ: {{status}}"
+  },
+  "service": {
+    "indisponible_titre": "خدمة المحاكاة غير متاحة",
+    "indisponible_texte": "خدمة التحليل الآلي غير مثبّتة على هذا الخادم أو لا تستجيب. يتم إيداع الطلبات بشكل عادي؛ المحاكاة وحدها غير متاحة."
   }
 }

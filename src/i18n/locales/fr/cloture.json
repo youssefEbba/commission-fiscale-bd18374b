@@ -84,7 +84,8 @@
     "approved": "Approuvée",
     "rejected": "Rejetée",
     "finalized": "Finalisée",
-    "error": "Erreur"
+    "error": "Erreur",
+    "retiree": "Proposition retirée : le crédit reste ouvert."
   },
   "confirm_dialog": {
     "valider": {
@@ -101,6 +102,14 @@
       "title": "Finaliser la clôture ?",
       "desc": "Le crédit {{credit}} sera clôturé définitivement (solde restant {{solde}}). Cette opération ne peut pas être annulée.",
       "btn": "Finaliser"
+    },
+    "retirer": {
+      "title": "Retirer la proposition de clôture ?",
+      "desc": "La proposition de clôture du crédit {{credit}} sera supprimée avec ses pièces ; le crédit reste ouvert et pourra être proposé de nouveau.",
+      "btn": "Retirer"
     }
+  },
+  "actions_retrait": {
+    "retirer": "Retirer la proposition"
   }
 }
