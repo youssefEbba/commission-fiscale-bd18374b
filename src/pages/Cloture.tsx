@@ -20,7 +20,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
-  Archive, Truck, RefreshCw, Loader2, Plus, CheckCircle2, XCircle, Lock, Search, Eye,
+  Archive, Truck, RefreshCw, Loader2, Plus, CheckCircle2, XCircle, Lock, Search, Eye, Undo2,
 } from "lucide-react";
 import EquipementsBanner from "@/components/equipements/EquipementsBanner";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -48,7 +48,7 @@ const Cloture = () => {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   // Approuver, rejeter et finaliser une clôture sont des décisions définitives : confirmation (A37).
-  const [aConfirmer, setAConfirmer] = useState<{ p: ClotureCreditDto; action: "valider" | "rejeter" | "finaliser" } | null>(null);
+  const [aConfirmer, setAConfirmer] = useState<{ p: ClotureCreditDto; action: "valider" | "rejeter" | "finaliser" | "retirer" } | null>(null);
 
   // File de clôture (GET /clotures-credit/queue) : éléments proposables, détectés en tête.
   const [queue, setQueue] = useState<ClotureQueueItemDto[]>([]);
@@ -141,11 +141,12 @@ const Cloture = () => {
     }
   };
 
-  const handleAction = async (id: number, action: "valider" | "rejeter" | "finaliser") => {
+  const handleAction = async (id: number, action: "valider" | "rejeter" | "finaliser" | "retirer") => {
     setActionLoading(id);
     try {
       if (action === "valider") await clotureCreditApi.valider(id);
       else if (action === "rejeter") await clotureCreditApi.rejeter(id);
+      else if (action === "retirer") await clotureCreditApi.retirer(id);
       else await clotureCreditApi.finaliser(id);
       toast({
         title:
@@ -153,9 +154,12 @@ const Cloture = () => {
             ? t("cloture:toast.approved")
             : action === "rejeter"
               ? t("cloture:toast.rejected")
-              : t("cloture:toast.finalized"),
+              : action === "retirer"
+                ? t("cloture:toast.retiree")
+                : t("cloture:toast.finalized"),
       });
       fetchPropositions();
+      if (action === "retirer" && isDGTCP) fetchEligible();
     } catch (e: any) {
       toast({ title: t("cloture:toast.error"), description: e.message, variant: "destructive" });
     } finally {
@@ -300,6 +304,13 @@ const Cloture = () => {
                               </Button>
                             </>
                           )}
+                          {/* Tant que le Président n'a pas tranché, la DGTCP peut retirer sa proposition. */}
+                          {isDGTCP && (p.approuvee === null || p.approuvee === undefined) && !p.dateCloture && (
+                            <Button size="sm" variant="outline" disabled={actionLoading === p.id}
+                              onClick={() => setAConfirmer({ p, action: "retirer" })}>
+                              <Undo2 className="h-4 w-4 me-1" /> {t("cloture:actions_retrait.retirer")}
+                            </Button>
+                          )}
                           {isDGTCP && p.approuvee === true && !p.dateCloture && (
                             <Button size="sm" variant="default" disabled={actionLoading === p.id}
                               onClick={() => p.equipementsPresents ? setSelected(p) : setAConfirmer({ p, action: "finaliser" })}>
@@ -439,7 +450,7 @@ const Cloture = () => {
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAConfirmer(null)}>{t("common:actions.cancel")}</Button>
-            <Button variant={aConfirmer?.action === "rejeter" ? "destructive" : "default"} disabled={!aConfirmer || actionLoading === aConfirmer.p.id}
+            <Button variant={aConfirmer?.action === "rejeter" || aConfirmer?.action === "retirer" ? "destructive" : "default"} disabled={!aConfirmer || actionLoading === aConfirmer.p.id}
               onClick={async () => { const c = aConfirmer; setAConfirmer(null); if (c) await handleAction(c.p.id, c.action); }}>
               {aConfirmer ? t(`cloture:confirm_dialog.${aConfirmer.action}.btn`) : ""}
             </Button>

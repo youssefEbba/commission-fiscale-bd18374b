@@ -254,6 +254,80 @@
     "deplier_two": "Afficher ({{count}} lignes)",
     "deplier_few": "Afficher ({{count}} lignes)",
     "deplier_many": "Afficher ({{count}} lignes)",
-    "deplier_other": "Afficher ({{count}} lignes)"
+    "deplier_other": "Afficher ({{count}} lignes)",
+    "chargement_echoue": "La liste n'a pas pu être chargée. Vérifiez la connexion puis réessayez.",
+    "reessayer": "Réessayer"
+  },
+  "admin_correction": {
+    "titre": "Correction administrateur",
+    "description": "Réservé au rôle ADMIN_SI. Permet de corriger une information ou de remplacer un document mal chargé à tout moment du workflow. Chaque action exige un motif et est journalisée dans le journal d'audit.",
+    "ouvrir": "Ouvrir la correction administrateur",
+    "dialogue_description": "Modifiez uniquement les champs concernés. Un motif est obligatoire et sera conservé dans l'audit.",
+    "portee": {
+      "DEMANDE": "La correction s'applique à la demande de correction seulement : le marché et le certificat liés gardent leurs propres valeurs.",
+      "CERTIFICAT": "Les montants du récapitulatif sont liés : montant cordon = (b) + (c) + (d), et TVA intérieure = (g) − (d). Corrigez ensemble les champs liés. Dès qu'une demande d'utilisation existe, le montant cordon, la TVA intérieure et (d) ne se corrigent plus.",
+      "UTILISATION": "La correction s'applique à la demande d'utilisation seulement : les lignes du bulletin, les totaux et les montants déjà imputés sur le crédit ne sont pas recalculés."
+    },
+    "motif": "Motif de la correction",
+    "motif_placeholder": "Ex. : document erroné transmis par l'autorité contractante, montant saisi à tort…",
+    "informations": "Informations",
+    "champs": {
+      "date_validite": "Date de validité",
+      "montant_cordon": "Montant cordon",
+      "montant_tva_interieure": "Montant TVA intérieure",
+      "a": "(a) Valeur en douane des fournitures",
+      "b": "(b) Droits et taxes hors TVA",
+      "c": "(c) Taxes de consommation",
+      "d": "(d) TVA d'importation accordée",
+      "f": "(f) Montant du marché HT",
+      "g": "(g) TVA collectée sur les travaux",
+      "credit_interieur": "Crédit intérieur",
+      "credit_exterieur": "Crédit extérieur",
+      "montant": "Montant",
+      "numeros_declaration": "N° de déclaration",
+      "numero_bulletin": "N° de bulletin",
+      "date_declaration": "Date de déclaration"
+    },
+    "lien": {
+      "cordon": "Doit rester égal à (b) + (c) + (d).",
+      "tva_interieure": "Doit rester égal à (g) − (d).",
+      "b_c_ensemble": "Le montant cordon et (d) ne se corrigent plus : (b) et (c) se corrigent ensemble, leur somme doit rester {{somme}}.",
+      "g_fige": "Ne peut plus changer : la TVA intérieure et (d) ne se corrigent plus, et (g) doit rester égal à TVA intérieure + (d) = {{montant}}.",
+      "g_attendu": "La TVA intérieure et (d) ne se corrigent plus : (g) doit valoir TVA intérieure + (d) = {{montant}}."
+    },
+    "controle": {
+      "titre": "Contrôle du récapitulatif",
+      "cordon_ok": "Montant cordon = (b) + (c) + (d) : {{mc}} = {{b}} + {{c}} + {{d}}",
+      "cordon_ecart": "Montant cordon = (b) + (c) + (d) : {{mc}} ≠ {{b}} + {{c}} + {{d}} = {{somme}} (écart de {{ecart}})",
+      "cordon_incomplet": "Montant cordon = (b) + (c) + (d) : {{ligne}} doit être renseigné (0 si sans objet).",
+      "tva_ok": "TVA intérieure = (g) − (d) : {{mt}} = {{g}} − {{d}}",
+      "tva_ecart": "TVA intérieure = (g) − (d) : {{mt}} ≠ {{g}} − {{d}} = {{net}} (écart de {{ecart}})",
+      "bloquant": "Ces montants sont liés : corrigez ensemble les champs concernés pour que les égalités soient respectées.",
+      "soldes_non_recalcules": "Les soldes du crédit (cordon et TVA) ne sont pas recalculés par cette correction."
+    },
+    "document": {
+      "titre": "Remplacer un document",
+      "aide": "L'ancienne version est désactivée mais conservée dans l'historique.",
+      "type": "Type de document",
+      "type_placeholder": "Sélectionner un type",
+      "aucun": "Aucun document disponible",
+      "fichier": "Nouveau fichier"
+    },
+    "annuler": "Annuler",
+    "appliquer": "Appliquer la correction",
+    "confirmation": {
+      "titre": "Action à journaliser",
+      "texte": "Cette correction administrateur sera enregistrée dans le journal d'audit avec votre identifiant et le motif saisi.",
+      "champs": "Champs modifiés : {{liste}}.",
+      "document": "Document remplacé : {{libelle}}.",
+      "confirmer": "Confirmer"
+    },
+    "toast": {
+      "ok_titre": "Correction enregistrée",
+      "ok_texte": "L'action a été journalisée dans l'audit (ADMIN_CORRECTION).",
+      "bloquee": "Modification bloquée",
+      "echec": "Échec de la correction",
+      "echec_texte": "La correction n'a pas pu être appliquée. Aucune modification n'a été enregistrée."
+    }
   }
 }

@@ -65,6 +65,8 @@ const Certificats = () => {
   const [size, setSize] = useState(20);
   const [result, setResult] = useState<PageResponse<CertificatCreditDto> | null>(null);
   const [loading, setLoading] = useState(false);
+  // Échec du chargement : à distinguer d'une liste vide (sinon « aucun crédit » s'affiche à tort).
+  const [erreurChargement, setErreurChargement] = useState(false);
   const [sousTraiteIds, setSousTraiteIds] = useState<Set<number>>(new Set());
 
   // Entreprise : source dédiée (crédits propres + sous-traités), paginée localement.
@@ -74,7 +76,7 @@ const Certificats = () => {
     if (!user?.entrepriseId) return;
     setLoading(true);
     try {
-      const own = await certificatCreditApi.getByEntreprise(user.entrepriseId).catch(() => [] as CertificatCreditDto[]);
+      const own = await certificatCreditApi.getByEntreprise(user.entrepriseId);
       const sts = await sousTraitanceApi.getAll().catch(() => [] as any[]);
       const mine = sts.filter((st: any) => st.sousTraitantEntrepriseId === user.entrepriseId && st.statut === "AUTORISEE");
       const ownIds = new Set(own.map((c) => c.id));
@@ -88,7 +90,9 @@ const Certificats = () => {
       }
       setSousTraiteIds(stIds);
       setEntrepriseAll([...own, ...extra]);
+      setErreurChargement(false);
     } catch {
+      setErreurChargement(true);
       toast({ title: t("common:states.error"), description: t("certificats:list.toast.load_error"), variant: "destructive" });
     } finally { setLoading(false); }
   }, [user?.entrepriseId, toast, t]);
@@ -110,7 +114,9 @@ const Certificats = () => {
       });
       setResult(res);
       setPage(p);
+      setErreurChargement(false);
     } catch (e: any) {
+      setErreurChargement(true);
       toast({ variant: "destructive", title: t("certificats:list.toast.load_error"), description: e?.message });
     } finally { setLoading(false); }
   }, [criteres, size, toast, t]);
@@ -292,6 +298,15 @@ const Certificats = () => {
                     <TableBody>
                       {loading ? (
                         <TableRow><TableCell colSpan={10} className="text-center py-8"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></TableCell></TableRow>
+                      ) : erreurChargement ? (
+                        <TableRow>
+                          <TableCell colSpan={10} className="text-center py-8">
+                            <p className="text-sm text-destructive">{t("common:liste.chargement_echoue")}</p>
+                            <Button size="sm" variant="outline" className="mt-3" onClick={() => (isEntreprise ? void loadEntreprise() : void runSearch(page))}>
+                              <RotateCcw className="h-4 w-4 me-1" /> {t("common:liste.reessayer")}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
                       ) : <Rows list={items} offset={page * size} />}
                     </TableBody>
                   </Table>
@@ -310,7 +325,7 @@ const Certificats = () => {
                         </SelectContent>
                       </Select>
                     </div>
-                    <span>{t("certificats:list.pagination.page", { page: totalElements === 0 ? 0 : page + 1, total: totalElements === 0 ? 0 : totalPages })}</span>
+                    <span>{t("certificats:list.pagination.page", { page: page + 1, total: totalPages })}</span>
                     <Button size="sm" variant="outline" disabled={loading || page <= 0} onClick={() => goPage(page - 1)} aria-label={t("certificats:list.pagination.prev")}>
                       <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
                     </Button>
@@ -367,7 +382,7 @@ const Certificats = () => {
                   <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
                     <span>{t("certificats:list.pagination.total", { total: journal?.certificats?.totalElements ?? 0 })}</span>
                     <div className="flex items-center gap-2">
-                      <span>{t("certificats:list.pagination.page", { page: (journal?.certificats?.totalPages ?? 0) === 0 ? 0 : jPage + 1, total: journal?.certificats?.totalPages ?? 0 })}</span>
+                      <span>{t("certificats:list.pagination.page", { page: jPage + 1, total: Math.max(1, journal?.certificats?.totalPages ?? 0) })}</span>
                       <Button size="sm" variant="outline" disabled={jLoading || jPage <= 0} onClick={() => void runJournal(jPage - 1)}><ChevronLeft className="h-4 w-4 rtl:rotate-180" /></Button>
                       <Button size="sm" variant="outline" disabled={jLoading || jPage + 1 >= (journal?.certificats?.totalPages ?? 0)} onClick={() => void runJournal(jPage + 1)}><ChevronRight className="h-4 w-4 rtl:rotate-180" /></Button>
                     </div>

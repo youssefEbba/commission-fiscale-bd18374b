@@ -359,7 +359,9 @@ export const signatureApi = {
     const p = new URLSearchParams({ role });
     if (utilisateurId != null) p.set("utilisateurId", String(utilisateurId));
     if (type) p.set("type", type);
-    return apiFetch<SignatureDto>(`/signatures/active?${p.toString()}`, { skipAuthRedirect: true });
+    // 204 (aucune empreinte active) : apiFetch rend undefined, ramené à null.
+    return apiFetch<SignatureDto | undefined>(`/signatures/active?${p.toString()}`, { skipAuthRedirect: true })
+      .then((dto) => dto ?? null);
   },
   getBase64: (id: number) =>
     apiFetch<{ dataUrl: string }>(`/signatures/${id}/base64`, { skipAuthRedirect: true }),

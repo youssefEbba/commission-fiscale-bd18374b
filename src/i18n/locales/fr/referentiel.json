@@ -34,5 +34,26 @@
     "inactif": "Inactif",
     "empty": "Aucun secteur",
     "saved": "Secteur enregistré"
+  },
+  "financement": {
+    "title": "Devises et bailleurs",
+    "subtitle": "Modifier, désactiver ou réactiver. Un élément désactivé n'est plus proposé dans les formulaires ; les conventions qui le citent ne changent pas.",
+    "devises": "Devises",
+    "bailleurs": "Bailleurs",
+    "code": "Code",
+    "libelle": "Libellé",
+    "symbole": "Symbole",
+    "nom": "Nom",
+    "statut": "Statut",
+    "actif": "Active",
+    "inactif": "Désactivée",
+    "desactiver": "Désactiver",
+    "reactiver": "Réactiver",
+    "desactive": "Élément désactivé",
+    "reactive": "Élément réactivé",
+    "enregistre": "Devise enregistrée",
+    "vide": "Aucun élément",
+    "modifier_devise": "Modifier la devise {{code}}",
+    "code_fige": "Le code ne se modifie pas : les conventions y font référence."
   }
 }

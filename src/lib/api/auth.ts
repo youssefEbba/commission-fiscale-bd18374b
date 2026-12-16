@@ -70,6 +70,25 @@ export const ROLE_LABELS: Record<string, string> = {
   COMMISSION_RELAIS: "Commission relais",
 };
 
+/** Rôles des agents de l'administration : les seuls que crée « Nouvel utilisateur ». */
+export const ROLES_AGENTS = ["DGD", "DGI", "DGTCP", "DGB", "PRESIDENT", "ADMIN_SI", "COMMISSION_RELAIS"] as const;
+/** Créer ces comptes exige aussi le droit d'attribuer un rôle (user.role.assign). */
+export const ROLES_AGENTS_SENSIBLES: readonly string[] = ["PRESIDENT", "ADMIN_SI"];
+
+export interface CreateCompteAgentRequest {
+  username: string;
+  nomComplet: string;
+  email: string;
+  role: string;
+}
+
+/** `motDePasseProvisoire` n'est rendu que si le courriel n'a pas pu partir : il faut alors le transmettre. */
+export interface CompteAgentCreeDto {
+  utilisateur: UtilisateurDto;
+  emailEnvoye: boolean;
+  motDePasseProvisoire?: string | null;
+}
+
 export const authApi = {
   login: (data: LoginRequest) => apiFetch<LoginResponse>("/auth/login", { method: "POST", body: data }),
   me: () => apiFetch<Record<string, unknown>>("/auth/me"),
@@ -115,6 +134,8 @@ export const utilisateurApi = {
     apiFetch<void>("/utilisateurs/me/password", { method: "PATCH", body: { currentPassword, newPassword } }),
   setActif: (id: number, actif: boolean) => apiFetch<void>(`/utilisateurs/${id}/actif?actif=${actif}`, { method: "PATCH" }),
   update: (id: number, data: UpdateUtilisateurRequest) => apiFetch<UtilisateurDto>(`/utilisateurs/${id}`, { method: "PUT", body: data }),
+  createAgent: (data: CreateCompteAgentRequest) =>
+    apiFetch<CompteAgentCreeDto>("/utilisateurs", { method: "POST", body: data }),
   delete: (id: number) => apiFetch<void>(`/utilisateurs/${id}`, { method: "DELETE" }),
   resetPassword: (id: number, newPassword: string) => apiFetch<void>(`/utilisateurs/${id}/reset-password`, { method: "PATCH", body: { password: newPassword } }),
   listPasswordResetRequests: (statut?: DemandeResetStatut) =>

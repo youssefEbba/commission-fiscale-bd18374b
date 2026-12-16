@@ -41,6 +41,7 @@ const STATUT_COLORS = DEMANDE_STATUT_COLORS;
 import { apiFetch } from "@/lib/api";
 import { DocumentButton } from "@/components/documents/DocumentButton";
 import { requiredVisasCorrection, requiredPreVisaDocCorrection, resolveCredits, firstVisaRoleCorrection } from "@/lib/visas";
+import { AI_SERVICE_ACTIF } from "@/lib/apiConfig";
 
 function getDocFileUrl(doc: DocumentDto): string {
   if (doc.chemin) {
@@ -975,9 +976,13 @@ const CorrectionDouaniere = () => {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-sm text-muted-foreground">{t("correction_douaniere:ai.body")}</p>
-                  <Button className="w-full" onClick={() => navigate(`/dashboard/extraction-dgd/${id}`)}>
-                    <Bot className="h-4 w-4 me-2" /> {t("correction_douaniere:ai.open_chatbot")}
-                  </Button>
+                  {AI_SERVICE_ACTIF ? (
+                    <Button className="w-full" onClick={() => navigate(`/dashboard/extraction-dgd/${id}`)}>
+                      <Bot className="h-4 w-4 me-2" /> {t("correction_douaniere:ai.open_chatbot")}
+                    </Button>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">{t("simulation:service.indisponible_texte")}</p>
+                  )}
                 </CardContent>
               </Card>
               */}

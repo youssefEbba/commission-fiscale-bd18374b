@@ -74,7 +74,8 @@
     "REJET_TEMPORAIRE": "Rejet temporaire",
     "ANNULEE": "Annulée",
     "TRANSMISE_AU_PRESIDENT": "Transmise au Président",
-    "CERTIFICAT_EMIS": "Certificat émis par le Président"
+    "CERTIFICAT_EMIS": "Certificat émis par le Président",
+    "EN_CORRECTION_DGD": "En correction à la Douane"
   },
   "statut_demande": {
     "BROUILLON": "Brouillon",
@@ -132,7 +133,8 @@
     "EN_COURS_TRAITEMENT": "En cours de traitement",
     "ADOPTE": "Adopté",
     "APPLIQUE": "Appliqué",
-    "REJETE": "Rejeté"
+    "REJETE": "Rejeté",
+    "ANNULE": "Annulé (retiré)"
   },
   "type_avenant": {
     "JURIDIQUE": "Juridique",
@@ -239,7 +241,9 @@
     "OFFRE_FISCALE": "Offre fiscale",
     "OFFRE": "Offre",
     "DQE": "DQE (détail quantitatif et estimatif)",
-    "LISTE_EQUIPEMENTS": "Liste des équipements"
+    "LISTE_EQUIPEMENTS": "Liste des équipements",
+    "CERTIFICAT_CREDIT_A_SIGNER": "Certificat de crédit d'impôt à signer (préparé par le Trésor)",
+    "CERTIFICAT_UTILISATION_A_SIGNER": "Certificat d'utilisation à signer (préparé par le Trésor)"
   },
   "type_utilisation": {
     "DOUANE": "Douane",

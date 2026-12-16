@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { ShieldAlert, Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { ShieldAlert, Loader2, Lock, CheckCircle2, XCircle, Info } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -7,6 +8,7 @@ import {
   ApiRequestError,
   DocumentDto,
 } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,11 +36,20 @@ export interface AdminCorrectionField {
   type: "text" | "number" | "date" | "list";
   /** Valeur actuelle utilisée comme pré-remplissage et référence de diff. */
   value?: string | number | null;
-  /** Message d'avertissement affiché sous le champ (ex. verrou 409). */
+  /** Explication affichée sous le champ : pourquoi il est figé, ou à quoi il est lié. */
   hint?: string;
   disabled?: boolean;
   /** Longueur maximale (champs texte). */
   maxLength?: number;
+}
+
+/** Résultat d'un contrôle en direct des valeurs saisies (ex. égalités du récapitulatif). */
+export interface ControleCorrection {
+  lignes: { texte: string; ok: boolean }[];
+  /** Raison pour laquelle le serveur refuserait la correction : l'envoi est bloqué. */
+  erreur: string | null;
+  /** Information complémentaire, sans blocage. */
+  note?: string | null;
 }
 
 interface AdminCorrectionCardProps {
@@ -46,6 +57,8 @@ interface AdminCorrectionCardProps {
   entityId: number;
   /** Champs corrigeables pour cette entité, pré-remplis. */
   fields: AdminCorrectionField[];
+  /** Contrôle recalculé à chaque saisie, avec les clés des champs modifiés. */
+  controle?: (values: Record<string, string>, modifies: string[]) => ControleCorrection | null;
   /** Documents existants — sert à choisir celui à remplacer. */
   documents?: DocumentDto[];
   /** Codes de documents supplémentaires proposés (types attendus non encore uploadés). */
@@ -71,11 +84,13 @@ const AdminCorrectionCard = ({
   entity,
   entityId,
   fields,
+  controle,
   documents = [],
   extraDocTypes = [],
   docLabel,
   onSuccess,
 }: AdminCorrectionCardProps) => {
+  const { t } = useTranslation();
   const { hasRole } = useAuth();
   const { toast } = useToast();
 
@@ -117,8 +132,9 @@ const AdminCorrectionCard = ({
 
   // Seuls les champs réellement modifiés sont envoyés (patch partiel).
   const changedFields = fields.filter((f) => !f.disabled && (values[f.key] ?? "") !== (initial[f.key] ?? ""));
+  const etatControle = open && controle ? controle(values, changedFields.map((f) => f.key)) : null;
   const hasDocReplacement = !!docCode && !!docFile;
-  const canSubmit = motif.trim().length > 0 && (changedFields.length > 0 || hasDocReplacement);
+  const canSubmit = motif.trim().length > 0 && (changedFields.length > 0 || hasDocReplacement) && !etatControle?.erreur;
 
   const buildPayload = (): Record<string, unknown> => {
     const payload: Record<string, unknown> = {};
@@ -146,8 +162,8 @@ const AdminCorrectionCard = ({
         else await adminCorrectionApi.replaceUtilisationDocument(entityId, docCode, trimmedMotif, docFile);
       }
       toast({
-        title: "Correction enregistrée",
-        description: "L'action a été journalisée dans l'audit (ADMIN_CORRECTION).",
+        title: t("common:admin_correction.toast.ok_titre"),
+        description: t("common:admin_correction.toast.ok_texte"),
       });
       setConfirmOpen(false);
       setOpen(false);
@@ -155,10 +171,8 @@ const AdminCorrectionCard = ({
     } catch (err) {
       const apiErr = err instanceof ApiRequestError ? err : null;
       toast({
-        title: apiErr?.status === 409 ? "Modification bloquée" : "Échec de la correction",
-        description:
-          apiErr?.message ||
-          "La correction n'a pas pu être appliquée. Aucune modification n'a été enregistrée.",
+        title: t(apiErr?.status === 409 ? "common:admin_correction.toast.bloquee" : "common:admin_correction.toast.echec"),
+        description: apiErr?.message || t("common:admin_correction.toast.echec_texte"),
         variant: "destructive",
       });
       setConfirmOpen(false);
@@ -173,18 +187,14 @@ const AdminCorrectionCard = ({
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <ShieldAlert className="h-4 w-4 text-amber-600" />
-            Correction administrateur
+            {t("common:admin_correction.titre")}
           </CardTitle>
-          <CardDescription>
-            Réservé au rôle ADMIN_SI. Permet de corriger une information ou de remplacer un
-            document mal chargé à tout moment du workflow. Chaque action exige un motif et est
-            journalisée dans le journal d'audit.
-          </CardDescription>
+          <CardDescription>{t("common:admin_correction.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           <Button variant="outline" onClick={openDialog}>
             <ShieldAlert className="h-4 w-4 me-2" />
-            Ouvrir la correction administrateur
+            {t("common:admin_correction.ouvrir")}
           </Button>
         </CardContent>
       </Card>
@@ -192,34 +202,40 @@ const AdminCorrectionCard = ({
       <Dialog open={open} onOpenChange={(v) => { if (!submitting) setOpen(v); }}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Correction administrateur</DialogTitle>
-            <DialogDescription>
-              Modifiez uniquement les champs concernés. Un motif est obligatoire et sera conservé
-              dans l'audit.
-            </DialogDescription>
+            <DialogTitle>{t("common:admin_correction.titre")}</DialogTitle>
+            <DialogDescription>{t("common:admin_correction.dialogue_description")}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
+            {/* Ce que la correction change, et ce qu'elle ne change pas. */}
+            <p className="flex items-start gap-2 rounded-md border border-sky-200 bg-sky-50/60 p-3 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>{t(`common:admin_correction.portee.${entity}`)}</span>
+            </p>
+
             <div className="space-y-2">
               <Label htmlFor="admin-correction-motif">
-                Motif de la correction <span className="text-destructive">*</span>
+                {t("common:admin_correction.motif")} <span className="text-destructive">*</span>
               </Label>
               <Textarea
                 id="admin-correction-motif"
                 value={motif}
                 onChange={(e) => setMotif(e.target.value)}
-                placeholder="Ex. : document erroné transmis par l'autorité contractante, montant saisi à tort…"
+                placeholder={t("common:admin_correction.motif_placeholder")}
                 rows={3}
               />
             </div>
 
             {fields.length > 0 && (
               <div className="space-y-3">
-                <p className="text-sm font-medium text-foreground">Informations</p>
+                <p className="text-sm font-medium text-foreground">{t("common:admin_correction.informations")}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {fields.map((f) => (
                     <div key={f.key} className="space-y-1.5">
-                      <Label htmlFor={`admin-field-${f.key}`}>{f.label}</Label>
+                      <Label htmlFor={`admin-field-${f.key}`} className="flex items-center gap-1.5">
+                        {f.disabled && <Lock className="h-3 w-3 text-muted-foreground" aria-hidden />}
+                        {f.label}
+                      </Label>
                       <Input
                         id={`admin-field-${f.key}`}
                         type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"}
@@ -227,30 +243,45 @@ const AdminCorrectionCard = ({
                         disabled={f.disabled}
                         step={f.type === "number" ? "0.01" : undefined}
                         maxLength={f.maxLength}
+                        aria-describedby={f.hint ? `admin-hint-${f.key}` : undefined}
                         onChange={(e) => setValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
                       />
-                      {f.hint && <p className="text-xs text-muted-foreground">{f.hint}</p>}
+                      {f.hint && <p id={`admin-hint-${f.key}`} className="text-xs text-muted-foreground">{f.hint}</p>}
                     </div>
                   ))}
                 </div>
+
+                {etatControle && (
+                  <div className="space-y-1.5 rounded-md border bg-background p-3" data-testid="admin-correction-controle" aria-live="polite">
+                    <p className="text-sm font-medium text-foreground">{t("common:admin_correction.controle.titre")}</p>
+                    {etatControle.lignes.map((l, i) => (
+                      <p key={i} className={cn("flex items-start gap-2 text-xs", l.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive")}>
+                        {l.ok
+                          ? <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                          : <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
+                        <span>{l.texte}</span>
+                      </p>
+                    ))}
+                    {etatControle.erreur && <p className="text-xs font-medium text-destructive">{etatControle.erreur}</p>}
+                    {etatControle.note && <p className="text-xs text-muted-foreground">{etatControle.note}</p>}
+                  </div>
+                )}
               </div>
             )}
 
             <div className="space-y-3">
-              <p className="text-sm font-medium text-foreground">Remplacer un document</p>
-              <p className="text-xs text-muted-foreground">
-                L'ancienne version est désactivée mais conservée dans l'historique.
-              </p>
+              <p className="text-sm font-medium text-foreground">{t("common:admin_correction.document.titre")}</p>
+              <p className="text-xs text-muted-foreground">{t("common:admin_correction.document.aide")}</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label>Type de document</Label>
+                  <Label>{t("common:admin_correction.document.type")}</Label>
                   <Select value={docCode} onValueChange={setDocCode}>
-                    <SelectTrigger aria-label="Type de document">
-                      <SelectValue placeholder="Sélectionner un type" />
+                    <SelectTrigger aria-label={t("common:admin_correction.document.type")}>
+                      <SelectValue placeholder={t("common:admin_correction.document.type_placeholder")} />
                     </SelectTrigger>
                     <SelectContent>
                       {docOptions.length === 0 ? (
-                        <SelectItem value="__none" disabled>Aucun document disponible</SelectItem>
+                        <SelectItem value="__none" disabled>{t("common:admin_correction.document.aucun")}</SelectItem>
                       ) : docOptions.map((code) => (
                         <SelectItem key={code} value={code}>{docLabel?.(code) ?? code}</SelectItem>
                       ))}
@@ -258,7 +289,7 @@ const AdminCorrectionCard = ({
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="admin-correction-file">Nouveau fichier</Label>
+                  <Label htmlFor="admin-correction-file">{t("common:admin_correction.document.fichier")}</Label>
                   <Input
                     id="admin-correction-file"
                     type="file"
@@ -271,10 +302,10 @@ const AdminCorrectionCard = ({
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} disabled={submitting}>
-              Annuler
+              {t("common:admin_correction.annuler")}
             </Button>
             <Button onClick={() => setConfirmOpen(true)} disabled={!canSubmit || submitting}>
-              Appliquer la correction
+              {t("common:admin_correction.appliquer")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -283,32 +314,31 @@ const AdminCorrectionCard = ({
       <AlertDialog open={confirmOpen} onOpenChange={(v) => { if (!submitting) setConfirmOpen(v); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Action à journaliser</AlertDialogTitle>
+            <AlertDialogTitle>{t("common:admin_correction.confirmation.titre")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Cette correction administrateur sera enregistrée dans le journal d'audit avec votre
-              identifiant et le motif saisi.
+              {t("common:admin_correction.confirmation.texte")}
               {changedFields.length > 0 && (
                 <>
                   <br />
-                  Champs modifiés : {changedFields.map((f) => f.label).join(", ")}.
+                  {t("common:admin_correction.confirmation.champs", { liste: changedFields.map((f) => f.label).join(", ") })}
                 </>
               )}
               {hasDocReplacement && (
                 <>
                   <br />
-                  Document remplacé : {docLabel?.(docCode) ?? docCode}.
+                  {t("common:admin_correction.confirmation.document", { libelle: docLabel?.(docCode) ?? docCode })}
                 </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={submitting}>Annuler</AlertDialogCancel>
+            <AlertDialogCancel disabled={submitting}>{t("common:admin_correction.annuler")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={(e) => { e.preventDefault(); submit(); }}
               disabled={submitting}
             >
               {submitting && <Loader2 className="h-4 w-4 me-2 animate-spin" />}
-              Confirmer
+              {t("common:admin_correction.confirmation.confirmer")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

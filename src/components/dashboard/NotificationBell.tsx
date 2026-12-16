@@ -1,4 +1,4 @@
-import { Bell, CheckCheck, FileText, FileCheck2, ArrowLeftRight, ClipboardList, AlertCircle, MessageSquare, Settings, Inbox } from "lucide-react";
+import { Bell, CheckCheck, FileText, FileCheck2, ArrowLeftRight, ClipboardList, AlertCircle, MessageSquare, Settings, Inbox, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -111,8 +111,8 @@ function iconForType(type: string): { Icon: typeof Bell; color: string; bg: stri
   return { Icon: Bell, color: "text-slate-600", bg: "bg-slate-50" };
 }
 
-function NotifItem({ notif, onRead }: { notif: NotificationDto; onRead: (n: NotificationDto) => void }) {
-  const { i18n } = useTranslation();
+function NotifItem({ notif, onRead, onRemove }: { notif: NotificationDto; onRead: (n: NotificationDto) => void; onRemove: (n: NotificationDto) => void }) {
+  const { t, i18n } = useTranslation("notifications");
   const dfLocale = i18n.language?.startsWith("ar") ? arSA : fr;
   const timeAgo = notif.createdAt
     ? formatDistanceToNow(new Date(notif.createdAt), { addSuffix: true, locale: dfLocale })
@@ -120,9 +120,10 @@ function NotifItem({ notif, onRead }: { notif: NotificationDto; onRead: (n: Noti
   const { Icon, color, bg } = iconForType(notif.type);
 
   return (
+    <div className="group relative">
     <button
       onClick={() => onRead(notif)}
-      className={`group relative w-full text-start px-3 py-2.5 border-b border-border/60 transition-colors hover:bg-accent/60 focus:bg-accent/60 focus:outline-none ${
+      className={`relative w-full text-start px-3 py-2.5 pe-9 border-b border-border/60 transition-colors hover:bg-accent/60 focus:bg-accent/60 focus:outline-none ${
         !notif.read ? "bg-primary/[0.04]" : ""
       }`}
     >
@@ -147,12 +148,23 @@ function NotifItem({ notif, onRead }: { notif: NotificationDto; onRead: (n: Noti
         </div>
       </div>
     </button>
+    <button
+      type="button"
+      onClick={() => onRemove(notif)}
+      aria-label={t("supprimer")}
+      title={t("supprimer")}
+      className="absolute top-2 end-2 h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-destructive/10 hover:text-destructive transition-opacity"
+    >
+      <Trash2 className="h-3.5 w-3.5" />
+    </button>
+    </div>
   );
 }
 
 export default function NotificationBell() {
   const { t } = useTranslation("notifications");
-  const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
+  const { notifications, unreadCount, markRead, markAllRead, remove, removeRead } = useNotifications();
+  const nbLues = notifications.length - notifications.filter((n) => !n.read).length;
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"all" | "unread">("all");
@@ -197,12 +209,20 @@ export default function NotificationBell() {
               </Badge>
             )}
           </div>
-          {unreadCount > 0 && (
-            <Button variant="ghost" size="sm" className="text-xs h-7 px-2" onClick={markAllRead}>
-              <CheckCheck className="h-3.5 w-3.5 me-1" />
-              {t("mark_all_read")}
-            </Button>
-          )}
+          <div className="flex items-center gap-1">
+            {unreadCount > 0 && (
+              <Button variant="ghost" size="sm" className="text-xs h-7 px-2" onClick={markAllRead}>
+                <CheckCheck className="h-3.5 w-3.5 me-1" />
+                {t("mark_all_read")}
+              </Button>
+            )}
+            {nbLues > 0 && (
+              <Button variant="ghost" size="sm" className="text-xs h-7 px-2" onClick={() => void removeRead()}>
+                <Trash2 className="h-3.5 w-3.5 me-1" />
+                {t("supprimer_lues")}
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Tabs */}
@@ -243,7 +263,7 @@ export default function NotificationBell() {
           ) : (
             <div className="divide-y divide-border/60">
               {list.map((n) => (
-                <NotifItem key={n.id} notif={n} onRead={handleRead} />
+                <NotifItem key={n.id} notif={n} onRead={handleRead} onRemove={(x) => void remove(x.id)} />
               ))}
             </div>
           )}

@@ -3,7 +3,7 @@ import { conventionRattachable } from "@/lib/conventionEditability";
 import { useTranslation } from "react-i18next";
 import { formatAmount, formatNumber } from "@/i18n/format";
 import { tTypeDocument, tTypeProjet, tDocRequirementLabel } from "@/i18n/enums";
-import { AI_SERVICE_BASE } from "@/lib/apiConfig";
+import { AI_SERVICE_ACTIF, AI_SERVICE_BASE } from "@/lib/apiConfig";
 import { PDFDocument } from "pdf-lib";
 import { emettreRecuDepot, recuCibles } from "@/lib/recuDepot";
 import { cachedList, invalidateList } from "@/lib/listCache";
@@ -21,6 +21,7 @@ import {
   forexApi,
   documentRequirementApi, DocumentRequirementDto,
   formatApiErrorMessage,
+  estActif,
 } from "@/lib/api";
 import { requiredVisasCorrection } from "@/lib/visas";
 import { submitIfDraft, draftOutcomeMessage } from "@/lib/submission";
@@ -226,7 +227,7 @@ export default function CreateDemandeWizard({ open, onOpenChange, onCreated, edi
 
     setBailleursLoading(true);
     cachedList(listKey("bailleurs"), () => bailleurApi.getAll())
-      .then(list => setBailleurs(list || []))
+      .then(list => setBailleurs((list || []).filter(estActif)))
       .catch(() => setBailleurs([]))
       .finally(() => setBailleursLoading(false));
 
@@ -434,7 +435,7 @@ export default function CreateDemandeWizard({ open, onOpenChange, onCreated, edi
       deviseApi.getAll()
         .then(fetched => {
           const codes = new Set(fetched.map(d => d.code));
-          setDevises([...fetched, ...defaultDevises.filter(d => !codes.has(d.code))]);
+          setDevises([...fetched.filter(estActif), ...defaultDevises.filter(d => !codes.has(d.code))]);
         })
         .catch(() => setDevises(defaultDevises))
         .finally(() => setDevisesLoading(false));
@@ -749,7 +750,8 @@ export default function CreateDemandeWizard({ open, onOpenChange, onCreated, edi
         }
       }
 
-      try {
+      // Service d'analyse : appelé seulement s'il est installé (VITE_AI_SERVICE_URL).
+      if (AI_SERVICE_ACTIF) try {
         const AI_DOC_TYPES = ["OFFRE_FISCALE", "OFFRE_FINANCIERE", "DQE", "DAO_DQE"];
         const uploadedDocs = await demandeCorrectionApi.getDocuments(demande.id);
         const sourceUrls = uploadedDocs

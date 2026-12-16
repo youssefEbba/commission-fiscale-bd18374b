@@ -13,8 +13,9 @@ import {
   demandeCorrectionApi, DemandeCorrectionDto, formatApiErrorMessage, type DocumentDto } from "@/lib/api";
 import {
   avenantActions, avenantPiecesObligatoires, avenantPiecesCommission,
-  canUploadAvenantPieces, canUploadAvenantDecision,
+  canUploadAvenantPieces, canUploadAvenantDecision, peutCorrigerAvenant,
 } from "@/lib/avenants";
+import AvenantEditDialog from "@/components/avenants/AvenantEditDialog";
 import { tStatutDemande, tTypeAvenant } from "@/i18n/enums";
 import { formatAmount, formatDate, formatDateTime } from "@/i18n/format";
 import AvenantStatutBadge from "@/components/avenants/AvenantStatutBadge";
@@ -26,13 +27,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ArrowLeft, CheckCircle2, Circle, FileText, FilePen, Loader2, RefreshCw,
-  XCircle, PlayCircle, ClipboardCheck, ExternalLink, AlertTriangle, Gavel,
+  XCircle, PlayCircle, ClipboardCheck, ExternalLink, AlertTriangle, Gavel, Pencil, Undo2,
 } from "lucide-react";
 import { RecuDepotCard } from "@/components/documents/RecuDepotCard";
 import { peutVoirRecu } from "@/lib/recuDepot";
 import { recuAvenant } from "@/lib/recuDepotPdf";
 
-type Geste = "prise_en_charge" | "validation" | "rejet";
+type Geste = "prise_en_charge" | "validation" | "rejet" | "retrait";
 
 const AvenantDetail = () => {
   const { id } = useParams<{ id: string }>();
@@ -52,6 +53,7 @@ const AvenantDetail = () => {
   const [decisionOpen, setDecisionOpen] = useState(false);
   const [geste, setGeste] = useState<Geste | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [certificat, setCertificat] = useState<CertificatCreditDto | null>(null);
   const [correction, setCorrection] = useState<DemandeCorrectionDto | null>(null);
   const [applyPreparing, setApplyPreparing] = useState(false);
@@ -137,7 +139,9 @@ const AvenantDetail = () => {
   const a = avenant;
   const actions = avenantActions(a, hasPermission);
   const financier = a.type === "FINANCIER";
-  const hasActions = !!(actions.priseEnCharge || actions.rejet || actions.validation || actions.application);
+  // Le déposant corrige ou retire son avenant tant que la DGTCP ne l'a pas pris en charge.
+  const corrigeable = peutCorrigerAvenant(a, user?.userId, hasPermission);
+  const hasActions = !!(actions.priseEnCharge || actions.rejet || actions.validation || actions.application || corrigeable);
   // Rejet à l'examen (DEPOSE, DGTCP) ou à la validation (Président / administrateur).
   const rejetAdmin = actions.rejet === "admin";
 
@@ -150,6 +154,9 @@ const AvenantDetail = () => {
       } else if (geste === "validation") {
         res = await avenantApi.validation(a.id, actions.validation === "admin" ? motif : null);
         okToast(financier ? t("modifications:toast.validation_financier_ok") : t("modifications:toast.validation_ok"));
+      } else if (geste === "retrait") {
+        res = await avenantApi.retrait(a.id, motif || null);
+        okToast(t("modifications:toast.retrait_ok"));
       } else {
         res = await avenantApi.rejet(a.id, motif);
         okToast(t("modifications:toast.rejet_ok"));
@@ -176,7 +183,8 @@ const AvenantDetail = () => {
     setApplyOpen(true);
   };
 
-  const gesteMode = geste === "prise_en_charge" ? actions.priseEnCharge : geste === "validation" ? actions.validation : actions.rejet;
+  const gesteMode = geste === "prise_en_charge" ? actions.priseEnCharge : geste === "validation" ? actions.validation
+    : geste === "retrait" ? null : actions.rejet;
   const adminHint = gesteMode === "admin"
     ? (geste === "prise_en_charge" ? t("modifications:dialogs.admin_hint_dgtcp") : t("modifications:dialogs.admin_hint_president"))
     : undefined;
@@ -194,7 +202,8 @@ const AvenantDetail = () => {
   const nextKey = a.statut === "DEPOSE" ? "depose"
     : a.statut === "EN_COURS_TRAITEMENT" ? (a.demandeCorrectionId != null ? "en_cours_correction" : financier ? "en_cours_financier" : "en_cours")
     : a.statut === "ADOPTE" ? "adopte"
-    : a.statut === "APPLIQUE" ? "applique" : null;
+    : a.statut === "APPLIQUE" ? "applique"
+    : a.statut === "ANNULE" ? "annule" : null;
 
   const snapshotRows: Array<{ key: string; avant?: number | null; apres?: number | null }> = [
     { key: "cordon", avant: a.montantCordonAvant, apres: a.montantCordonApres },
@@ -346,6 +355,16 @@ const AvenantDetail = () => {
                     {applyPreparing ? <Loader2 className="h-4 w-4 me-1 animate-spin" /> : <PlayCircle className="h-4 w-4 me-1" />}
                     {t("modifications:actions.appliquer")}
                   </Button>
+                )}
+                {corrigeable && (
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+                      <Pencil className="h-4 w-4 me-1" /> {t("modifications:actions.modifier")}
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setGeste("retrait")}>
+                      <Undo2 className="h-4 w-4 me-1" /> {t("modifications:actions.retirer")}
+                    </Button>
+                  </>
                 )}
                 {actions.rejet && (
                   <Button size="sm" variant="destructive" onClick={() => setGeste("rejet")}>
@@ -562,10 +581,20 @@ const AvenantDetail = () => {
         description={geste === "validation" && financier ? t("modifications:dialogs.validation_financier_desc") : geste ? t(`modifications:dialogs.${geste}_desc`) : undefined}
         motifRequired={geste === "rejet" || gesteMode === "admin"}
         adminHint={adminHint}
-        confirmLabel={geste === "rejet" ? t("modifications:actions.rejeter") : geste === "validation" ? t("modifications:actions.valider") : t("modifications:actions.prise_en_charge")}
-        destructive={geste === "rejet"}
+        confirmLabel={geste === "rejet" ? t("modifications:actions.rejeter") : geste === "validation" ? t("modifications:actions.valider")
+          : geste === "retrait" ? t("modifications:actions.retirer") : t("modifications:actions.prise_en_charge")}
+        destructive={geste === "rejet" || geste === "retrait"}
         onConfirm={runGeste}
       />
+
+      {corrigeable && (
+        <AvenantEditDialog
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          avenant={a}
+          onSaved={(res) => { okToast(t("modifications:toast.modifier_ok")); setAvenant(res); load(); }}
+        />
+      )}
 
       {actions.application && (
         <AvenantApplyDialog

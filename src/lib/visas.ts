@@ -59,11 +59,15 @@ function isLegacy(d?: CreditsSource | null): boolean {
 }
 
 /**
- * Organismes dont le visa est requis pour la CORRECTION.
- * Nouvelle règle métier : les 4 acteurs visent TOUJOURS, quels que soient les montants.
+ * Organismes dont le visa est requis pour la CORRECTION, dans l'ordre du circuit.
+ * Les 4 acteurs visent TOUJOURS, quels que soient les montants. L'ordre affiché suit celui du
+ * serveur : d'abord le premier viseur (DGD si crédit extérieur, sinon DGI), puis l'autre, la DGB,
+ * et le Trésor (DGTCP) en dernier, juste avant le Président.
  */
-export function requiredVisasCorrection(_d?: CreditsSource | null): VisaOrg[] {
-  return ["DGD", "DGTCP", "DGI", "DGB"];
+export function requiredVisasCorrection(d?: CreditsSource | null): VisaOrg[] {
+  return firstVisaRoleCorrection(d) === "DGI"
+    ? ["DGI", "DGD", "DGB", "DGTCP"]
+    : ["DGD", "DGI", "DGB", "DGTCP"];
 }
 
 /**

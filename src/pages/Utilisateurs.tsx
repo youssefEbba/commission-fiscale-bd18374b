@@ -3,7 +3,7 @@ import { RowNumberHead, RowNumberCell } from "@/components/ui/row-number";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
-import { utilisateurApi, autoriteContractanteApi, entrepriseApi, UtilisateurDto, ROLE_LABELS, ROLE_OPTIONS, UpdateUtilisateurRequest, DemandeResetPasswordDto, DemandeResetStatut, AutoriteContractanteDto, EntrepriseDto } from "@/lib/api";
+import { utilisateurApi, autoriteContractanteApi, entrepriseApi, UtilisateurDto, ROLE_LABELS, ROLE_OPTIONS, ROLES_AGENTS, ROLES_AGENTS_SENSIBLES, UpdateUtilisateurRequest, DemandeResetPasswordDto, DemandeResetStatut, AutoriteContractanteDto, EntrepriseDto } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Users, Search, CheckCircle, XCircle, RefreshCw, Clock, UserPlus, Eye, EyeOff, Pencil, Trash2, KeyRound, MoreHorizontal, Check, X, MailCheck } from "lucide-react";
+import { Users, Search, CheckCircle, XCircle, RefreshCw, Clock, UserPlus, Eye, EyeOff, Pencil, Trash2, KeyRound, MoreHorizontal, Check, X, MailCheck, Copy } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -39,6 +39,7 @@ const Utilisateurs = () => {
   const canAssignRole = hasPermission("user.role.assign");
   const canUpdate = hasPermission("user.update");
   const canDisable = hasPermission("user.disable");
+  const canCreate = hasPermission("user.create");
   const [acList, setAcList] = useState<AutoriteContractanteDto[]>([]);
   const [entreprisesList, setEntreprisesList] = useState<EntrepriseDto[]>([]);
   const [showEditPwd, setShowEditPwd] = useState(false);
@@ -56,9 +57,9 @@ const Utilisateurs = () => {
   // Create dialog
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [newUser, setNewUser] = useState({ username: "", password: "", nomComplet: "", email: "", role: "" });
-  const [acForm, setAcForm] = useState({ nom: "", sigle: "", adresse: "", telephone: "", email: "", ministereTutelleNom: "", ministereTutelleCode: "" });
+  const [newUser, setNewUser] = useState({ username: "", nomComplet: "", email: "", role: "" });
+  // Mot de passe à transmettre, affiché une seule fois quand le courriel n'a pas pu partir.
+  const [motDePasseATransmettre, setMotDePasseATransmettre] = useState<{ username: string; motDePasse: string } | null>(null);
 
   // Edit dialog
   const [editOpen, setEditOpen] = useState(false);
@@ -240,6 +241,42 @@ const Utilisateurs = () => {
     } finally { setEditing(false); }
   };
 
+  const rolesCreables = ROLES_AGENTS.filter((r) => canAssignRole || !ROLES_AGENTS_SENSIBLES.includes(r));
+
+  const openCreate = () => {
+    setNewUser({ username: "", nomComplet: "", email: "", role: "" });
+    setMotDePasseATransmettre(null);
+    setCreateOpen(true);
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newUser.username.trim() || !newUser.nomComplet.trim() || !newUser.email.trim() || !newUser.role) {
+      toast({ title: "Erreur", description: "Identifiant, nom complet, e-mail et rôle sont obligatoires.", variant: "destructive" });
+      return;
+    }
+    setCreating(true);
+    try {
+      const res = await utilisateurApi.createAgent({
+        username: newUser.username.trim(),
+        nomComplet: newUser.nomComplet.trim(),
+        email: newUser.email.trim(),
+        role: newUser.role,
+      });
+      fetchAll();
+      if (res.emailEnvoye || !res.motDePasseProvisoire) {
+        toast({ title: "Compte créé", description: `Le mot de passe provisoire a été envoyé à ${res.utilisateur.email}.` });
+        setCreateOpen(false);
+      } else {
+        setMotDePasseATransmettre({ username: res.utilisateur.username, motDePasse: res.motDePasseProvisoire });
+      }
+    } catch (err) {
+      toast({ title: "Erreur", description: err instanceof Error ? err.message : "Création impossible", variant: "destructive" });
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const openDelete = (u: UtilisateurDto) => { setDeleteUser(u); setDeleteOpen(true); };
 
   const handleDelete = async () => {
@@ -393,6 +430,11 @@ const Utilisateurs = () => {
           </div>
           <div className="flex gap-2">
             <p className="text-xs text-muted-foreground max-w-xs self-center">{t("rattachement:users_notice")}</p>
+            {canCreate && (
+              <Button onClick={openCreate}>
+                <UserPlus className="h-4 w-4 mr-2" /> Nouvel utilisateur
+              </Button>
+            )}
             <Button variant="outline" onClick={fetchAll} disabled={loading}>
               <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} /> Actualiser
             </Button>
@@ -549,6 +591,64 @@ const Utilisateurs = () => {
       </div>
 
       {/* Edit Dialog */}
+      <Dialog open={createOpen} onOpenChange={(o) => { setCreateOpen(o); if (!o) setMotDePasseATransmettre(null); }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader><DialogTitle>Nouvel utilisateur</DialogTitle></DialogHeader>
+          {motDePasseATransmettre ? (
+            <div className="space-y-4 mt-2">
+              <p className="text-sm">
+                Le compte <strong>{motDePasseATransmettre.username}</strong> est créé, mais le courriel n'a pas pu partir.
+                Transmettez ce mot de passe provisoire à l'agent : il ne sera plus affiché.
+              </p>
+              <div className="flex items-center gap-2">
+                <Input value={motDePasseATransmettre.motDePasse} readOnly className="font-mono text-base tracking-wider" />
+                <Button type="button" variant="outline" size="icon" aria-label="Copier le mot de passe"
+                  onClick={() => { void navigator.clipboard?.writeText(motDePasseATransmettre.motDePasse); toast({ title: "Mot de passe copié" }); }}>
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+              <DialogFooter>
+                <Button onClick={() => { setCreateOpen(false); setMotDePasseATransmettre(null); }}>J'ai transmis le mot de passe</Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={handleCreate} className="space-y-4 mt-2">
+              <p className="text-xs text-muted-foreground">
+                Pour les agents de l'administration. Les comptes d'entreprise et d'autorité contractante passent par une demande de rattachement.
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="nu-username">Identifiant</Label>
+                <Input id="nu-username" autoComplete="off" value={newUser.username} onChange={(e) => setNewUser((p) => ({ ...p, username: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="nu-nom">Nom complet</Label>
+                <Input id="nu-nom" value={newUser.nomComplet} onChange={(e) => setNewUser((p) => ({ ...p, nomComplet: e.target.value }))} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="nu-email">E-mail</Label>
+                <Input id="nu-email" type="email" value={newUser.email} onChange={(e) => setNewUser((p) => ({ ...p, email: e.target.value }))} />
+                <p className="text-xs text-muted-foreground">Le mot de passe provisoire est envoyé à cette adresse.</p>
+              </div>
+              <div className="space-y-2">
+                <Label>Rôle</Label>
+                <Select value={newUser.role} onValueChange={(v) => setNewUser((p) => ({ ...p, role: v }))}>
+                  <SelectTrigger className="w-full"><SelectValue placeholder="Sélectionnez un rôle" /></SelectTrigger>
+                  <SelectContent>
+                    {rolesCreables.map((r) => (
+                      <SelectItem key={r} value={r}>{ROLE_LABELS[r] || r}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Annuler</Button>
+                <Button type="submit" disabled={creating}>{creating ? "Création…" : "Créer le compte"}</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>Modifier l'utilisateur</DialogTitle></DialogHeader>

@@ -156,6 +156,9 @@ export const sousTraitanceApi = {
     apiFetch<SousTraitanceDto>(`/sous-traitances/${id}/autoriser`, { method: "POST" }),
   refuser: (id: number) =>
     apiFetch<SousTraitanceDto>(`/sous-traitances/${id}/refuser`, { method: "POST" }),
+  /** Titulaire seulement, tant que la DGTCP ne s'est pas prononcée (statut DEMANDE). */
+  modifier: (id: number, data: { sousTraitantEntrepriseId: number; contratEnregistre?: boolean; volumes?: number | null; quantites?: number | null }) =>
+    apiFetch<SousTraitanceDto>(`/sous-traitances/${id}`, { method: "PUT", body: data }),
   getDocuments: (id: number) =>
     apiFetch<DocumentSousTraitanceDto[]>(`/sous-traitances/${id}/documents`).then(normalizeDocs),
   uploadDocument: (id: number, type: TypeDocumentSousTraitance, file: File) => {
@@ -238,6 +241,8 @@ export const clotureCreditApi = {
     apiFetch<ClotureCreditDto>(`/clotures-credit/${id}/rejeter`, { method: "POST" }),
   finaliser: (id: number) =>
     apiFetch<ClotureCreditDto>(`/clotures-credit/${id}/finaliser`, { method: "POST" }),
+  /** DGTCP : retire une proposition que le Président n'a pas encore tranchée. */
+  retirer: (id: number) => apiFetch<void>(`/clotures-credit/${id}`, { method: "DELETE" }),
   getDocuments: (id: number) => apiFetch<any[]>(`/clotures-credit/${id}/documents`).then(normalizeDocs),
   uploadDocument: (id: number, type: string, file: File) => {
     const formData = new FormData();
@@ -251,7 +256,17 @@ export const clotureCreditApi = {
 
 // Avenants / Modifications (P8)
 /** Déposé → En cours de traitement → Adopté → Appliqué, ou Rejeté. */
-export type StatutAvenant = "DEPOSE" | "EN_COURS_TRAITEMENT" | "ADOPTE" | "APPLIQUE" | "REJETE";
+/** ANNULE : retiré par son déposant avant la prise en charge. */
+export type StatutAvenant = "DEPOSE" | "EN_COURS_TRAITEMENT" | "ADOPTE" | "APPLIQUE" | "REJETE" | "ANNULE";
+
+/** Correction par le déposant tant que l'avenant est DEPOSE ; le crédit ne change pas. */
+export interface ModifierAvenantRequest {
+  type: TypeAvenant;
+  motif?: string | null;
+  dateSignature?: string | null;
+  creditExterieurPropose?: number | null;
+  creditInterieurPropose?: number | null;
+}
 export type TypeAvenant = "JURIDIQUE" | "CONTRAT" | "FINANCIER";
 
 export interface AvenantDto {
@@ -342,6 +357,11 @@ export const avenantApi = {
   getById: (id: number) => apiFetch<AvenantDto>(`/avenants/${id}`),
   getByCertificat: (certificatId: number) => apiFetch<AvenantDto[]>(`/avenants/by-certificat/${certificatId}`),
   create: (data: CreateAvenantRequest) => apiFetch<AvenantDto>("/avenants", { method: "POST", body: data }),
+  /** Déposant seulement, tant que l'avenant est DEPOSE. */
+  modifier: (id: number, data: ModifierAvenantRequest) => apiFetch<AvenantDto>(`/avenants/${id}`, { method: "PUT", body: data }),
+  /** Déposant seulement, tant que l'avenant est DEPOSE : il passe ANNULE. */
+  retrait: (id: number, motif?: string | null) =>
+    apiFetch<AvenantDto>(`/avenants/${id}/retrait${avenantMotifQuery(motif)}`, { method: "POST" }),
   /** DGTCP ; motif seulement quand l'administrateur se substitue. */
   priseEnCharge: (id: number, motif?: string | null) =>
     apiFetch<AvenantDto>(`/avenants/${id}/prise-en-charge${avenantMotifQuery(motif)}`, { method: "POST" }),

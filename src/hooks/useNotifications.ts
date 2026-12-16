@@ -126,5 +126,27 @@ export function useNotifications() {
     }
   }, []);
 
-  return { notifications, unreadCount, loading, markRead, markAllRead, refresh: fetchNotifications };
+  const remove = useCallback(async (id: number) => {
+    try {
+      await notificationApi.remove(id);
+      setNotifications((prev) => {
+        const cible = prev.find((n) => n.id === id);
+        if (cible && !cible.read) setUnreadCount((c) => Math.max(0, c - 1));
+        return prev.filter((n) => n.id !== id);
+      });
+    } catch (e) {
+      console.error("Erreur suppression notification:", e);
+    }
+  }, []);
+
+  const removeRead = useCallback(async () => {
+    try {
+      await notificationApi.removeRead();
+      setNotifications((prev) => prev.filter((n) => !n.read));
+    } catch (e) {
+      console.error("Erreur suppression des notifications lues:", e);
+    }
+  }, []);
+
+  return { notifications, unreadCount, loading, markRead, markAllRead, remove, removeRead, refresh: fetchNotifications };
 }

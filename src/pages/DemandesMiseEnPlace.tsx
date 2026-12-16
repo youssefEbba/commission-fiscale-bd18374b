@@ -89,6 +89,8 @@ const DemandesMiseEnPlace = () => {
   const [annulLoading, setAnnulLoading] = useState(false);
   const [certificats, setCertificats] = useState<CertificatCreditDto[]>([]);
   const [loading, setLoading] = useState(true);
+  // Échec du chargement : à distinguer d'une liste vide (sinon « aucune demande » s'affiche à tort).
+  const [erreurChargement, setErreurChargement] = useState(false);
   const [search, setSearch] = useState("");
   const [filterStatut, setFilterStatut] = useState<string>("ALL");
   const [actionLoading, setActionLoading] = useState<number | null>(null);
@@ -172,6 +174,7 @@ const DemandesMiseEnPlace = () => {
         data = await certificatCreditApi.getAll();
       }
       setCertificats(data);
+      setErreurChargement(false);
 
       const corrIds = [...new Set(data.map(c => c.demandeCorrectionId).filter(Boolean))] as number[];
       const marcheIds = [...new Set(data.map(c => c.marcheId).filter(Boolean))] as number[];
@@ -187,6 +190,7 @@ const DemandesMiseEnPlace = () => {
       setMarcheCache(Object.fromEntries(marcheResults.filter(Boolean).map(r => [r!.id, r!.data])));
       setEntrepriseCache(Object.fromEntries(entResults.filter(Boolean).map(r => [r!.id, r!.data])));
     } catch {
+      setErreurChargement(true);
       errToast(t("mise_en_place:list.load_error"));
     } finally { setLoading(false); }
   };
@@ -565,7 +569,8 @@ const DemandesMiseEnPlace = () => {
       "";
     setMarcheForm(f => (f.intitule === undefined || f.intitule === "" ? { ...f, intitule: prefill } : f));
   }, [selectedCorrectionId]);
-  const canCreate = role === "AUTORITE_CONTRACTANTE" || role === "ENTREPRISE";
+  // Le droit exigé par le serveur, pas le rôle : l'entreprise suit la demande, l'autorité contractante la dépose.
+  const canCreate = DROITS.deposerMiseEnPlace(hasPermission);
 
   const lockedCorrectionIds = new Set<number>(
     certificats.filter(c => c.statut !== "ANNULE" && c.demandeCorrectionId).map(c => c.demandeCorrectionId as number)
@@ -588,7 +593,7 @@ const DemandesMiseEnPlace = () => {
               <Award className="h-6 w-6 text-primary" />
               {t("mise_en_place:list.title")}
             </h1>
-            <p className="text-muted-foreground text-sm mt-1">{t("mise_en_place:list.subtitle")}</p>
+            <p className="text-muted-foreground text-sm mt-1">{t(canCreate ? "mise_en_place:list.subtitle" : "mise_en_place:list.subtitle_suivi")}</p>
           </div>
           <div className="flex gap-2">
             {canCreate && (
@@ -635,7 +640,16 @@ const DemandesMiseEnPlace = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filtered.length === 0 ? (
+                  {erreurChargement ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center py-8">
+                        <p className="text-sm text-destructive">{t("common:liste.chargement_echoue")}</p>
+                        <Button size="sm" variant="outline" className="mt-3" onClick={() => void fetchCertificats()}>
+                          <RefreshCw className="h-4 w-4 me-1" /> {t("common:liste.reessayer")}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ) : filtered.length === 0 ? (
                     <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">{t("mise_en_place:list.empty")}</TableCell></TableRow>
                   ) : filtered.map((c, rowIdx) => (
                     <ClickableTableRow key={c.id} to={`/dashboard/mise-en-place/${c.id}`}>

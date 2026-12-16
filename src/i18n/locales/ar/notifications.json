@@ -30,5 +30,7 @@
     "RATTACHEMENT_TRAITEE": "قرار بشأن طلب الحساب"
   },
   "tab_all": "الكل",
-  "tab_unread": "غير المقروءة"
+  "tab_unread": "غير المقروءة",
+  "supprimer": "حذف الإشعار",
+  "supprimer_lues": "حذف المقروءة"
 }

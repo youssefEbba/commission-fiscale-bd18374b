@@ -5,6 +5,7 @@ import {
   bailleurApi, BailleurDto,
   deviseApi, DeviseDto,
   forexApi,
+  estActif,
 } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
@@ -63,12 +64,16 @@ const ConventionEditDialog = ({ convention, open, onOpenChange, onSaved }: Props
     if (!open || !convention) return;
     setForm(conventionToEditForm(convention));
     setBailleursLoading(true);
-    bailleurApi.getAll().then(setBailleurs).catch(() => {}).finally(() => setBailleursLoading(false));
+    const dejaChoisis = new Set(conventionToEditForm(convention).bailleurIds);
+    bailleurApi.getAll()
+      .then((l) => setBailleurs(l.filter((b) => estActif(b) || dejaChoisis.has(b.id))))
+      .catch(() => {}).finally(() => setBailleursLoading(false));
     setDevisesLoading(true);
     deviseApi.getAll()
       .then((fetched) => {
         const codes = new Set(fetched.map((d) => d.code));
-        setDevises([...fetched, ...DEFAULT_DEVISES.filter((d) => !codes.has(d.code))]);
+        const actuelle = convention.deviseOrigine;
+        setDevises([...fetched.filter((d) => estActif(d) || d.code === actuelle), ...DEFAULT_DEVISES.filter((d) => !codes.has(d.code))]);
       })
       .catch(() => setDevises(DEFAULT_DEVISES))
       .finally(() => setDevisesLoading(false));

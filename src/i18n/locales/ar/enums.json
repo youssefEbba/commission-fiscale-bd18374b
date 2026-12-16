@@ -74,7 +74,8 @@
     "REJET_TEMPORAIRE": "رفض مؤقت",
     "ANNULEE": "ملغاة",
     "TRANSMISE_AU_PRESIDENT": "أُحيلت إلى الرئيس",
-    "CERTIFICAT_EMIS": "أصدر الرئيس الشهادة"
+    "CERTIFICAT_EMIS": "أصدر الرئيس الشهادة",
+    "EN_CORRECTION_DGD": "قيد التصحيح لدى الجمارك"
   },
   "statut_demande": {
     "BROUILLON": "مسودة",
@@ -132,7 +133,8 @@
     "EN_COURS_TRAITEMENT": "قيد المعالجة",
     "ADOPTE": "معتمد",
     "APPLIQUE": "مطبَّق",
-    "REJETE": "مرفوض"
+    "REJETE": "مرفوض",
+    "ANNULE": "ملغى (مسحوب)"
   },
   "type_avenant": {
     "JURIDIQUE": "قانوني",
@@ -239,7 +241,9 @@
     "OFFRE_FISCALE": "العرض الجبائي",
     "OFFRE": "العرض",
     "DQE": "الكشف الكمي والتقديري (DQE)",
-    "LISTE_EQUIPEMENTS": "قائمة المعدات"
+    "LISTE_EQUIPEMENTS": "قائمة المعدات",
+    "CERTIFICAT_CREDIT_A_SIGNER": "شهادة الرصيد الضريبي للتوقيع (أعدّتها الخزينة)",
+    "CERTIFICAT_UTILISATION_A_SIGNER": "شهادة الاستعمال للتوقيع (أعدّتها الخزينة)"
   },
   "type_utilisation": {
     "DOUANE": "الجمارك",

@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { Handshake, Search, RefreshCw, Loader2, Plus, Eye, Filter, Upload, FileText, CheckCircle2, XCircle, UserPlus, Building2 } from "lucide-react";
+import { Handshake, Search, RefreshCw, Loader2, Plus, Eye, Filter, Upload, FileText, CheckCircle2, XCircle, UserPlus, Building2, Pencil } from "lucide-react";
 import DocumentGED from "@/components/ged/DocumentGED";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { tStatutSousTraitance } from "@/i18n/enums";
@@ -59,6 +59,10 @@ const SousTraitance = () => {
   // Autoriser engage la DGTCP : confirmation, comme les autres décisions (A37).
   const [aAutoriser, setAAutoriser] = useState<SousTraitanceDto | null>(null);
   const [aRefuser, setARefuser] = useState<SousTraitanceDto | null>(null);
+  // Correction de la demande par le titulaire, tant que la DGTCP ne s'est pas prononcée.
+  const [aModifier, setAModifier] = useState<SousTraitanceDto | null>(null);
+  const [formModif, setFormModif] = useState({ contratEnregistre: false, volumes: "", quantites: "" });
+  const [modifEnCours, setModifEnCours] = useState(false);
 
   // Onboarding dialog
   const [showCreate, setShowCreate] = useState(false);
@@ -290,6 +294,36 @@ const SousTraitance = () => {
   });
 
   const canCreate = role === "ENTREPRISE";
+
+  const ouvrirModif = (row: SousTraitanceDto) => {
+    setAModifier(row);
+    setFormModif({
+      contratEnregistre: !!row.contratEnregistre,
+      volumes: row.volumes != null ? String(row.volumes) : "",
+      quantites: row.quantites != null ? String(row.quantites) : "",
+    });
+  };
+
+  const enregistrerModif = async () => {
+    if (!aModifier?.sousTraitantEntrepriseId) return;
+    const nombre = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? null : Number(v));
+    setModifEnCours(true);
+    try {
+      await sousTraitanceApi.modifier(aModifier.id, {
+        sousTraitantEntrepriseId: aModifier.sousTraitantEntrepriseId,
+        contratEnregistre: formModif.contratEnregistre,
+        volumes: nombre(formModif.volumes),
+        quantites: nombre(formModif.quantites),
+      });
+      toast({ title: t("sous_traitance:toast.modifie") });
+      setAModifier(null);
+      fetchData();
+    } catch (e) {
+      toast({ title: t("common:states.error"), description: formatApiErrorMessage(e), variant: "destructive" });
+    } finally {
+      setModifEnCours(false);
+    }
+  };
   const canValidate = role === "DGTCP";
   const fmtNum = (v: any) => v != null ? formatNumber(Number(v)) : "—";
   // No currency field on SousTraitanceDto — volumes/quantites are unitless numbers,
@@ -382,6 +416,11 @@ const SousTraitance = () => {
                         <div className="flex gap-1 justify-end flex-wrap">
                           <Button variant="ghost" size="sm" onClick={() => setSelected(row)} aria-label={t("sous_traitance:actions.view")}><Eye className="h-4 w-4" /></Button>
                           <Button variant="ghost" size="sm" onClick={() => openDocs(row.id)} aria-label={t("sous_traitance:actions.documents")}><FileText className="h-4 w-4" /></Button>
+                          {canCreate && row.statut === "DEMANDE" && row.sousTraitantEntrepriseId !== user?.entrepriseId && (
+                            <Button variant="ghost" size="sm" onClick={() => ouvrirModif(row)} aria-label={t("sous_traitance:actions.modifier")} title={t("sous_traitance:actions.modifier")}>
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                          )}
                           {canValidate && STATUTS_A_DECIDER.includes(row.statut) && (
                             <>
                               <Button size="sm" disabled={actionLoading === row.id} onClick={() => setAAutoriser(row)}>
@@ -624,6 +663,36 @@ const SousTraitance = () => {
           ? <RecuDepotCard documents={docs as DocumentDto[]} modele={recuSousTraitance(docDossier, { regenerated: true })} />
           : null}
       />
+      <Dialog open={!!aModifier} onOpenChange={(o) => { if (!o && !modifEnCours) setAModifier(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>{t("sous_traitance:modifier_dialog.title", { ref: aModifier?.reference || "—" })}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {t("sous_traitance:modifier_dialog.desc", { sousTraitant: aModifier?.sousTraitantEntrepriseRaisonSociale || "—" })}
+          </p>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="st-modif-volumes">{t("sous_traitance:dialogs.create.fields.volumes")}</Label>
+                <Input id="st-modif-volumes" type="number" min="0" value={formModif.volumes} onChange={(e) => setFormModif({ ...formModif, volumes: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="st-modif-quantites">{t("sous_traitance:dialogs.create.fields.quantites")}</Label>
+                <Input id="st-modif-quantites" type="number" min="0" value={formModif.quantites} onChange={(e) => setFormModif({ ...formModif, quantites: e.target.value })} />
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-md border border-border p-3">
+              <Label htmlFor="st-modif-contrat">{t("sous_traitance:dialogs.create.fields.contrat_enregistre")}</Label>
+              <Switch id="st-modif-contrat" checked={formModif.contratEnregistre} onCheckedChange={(v) => setFormModif({ ...formModif, contratEnregistre: v })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAModifier(null)} disabled={modifEnCours}>{t("common:actions.cancel")}</Button>
+            <Button onClick={() => void enregistrerModif()} disabled={modifEnCours}>
+              {modifEnCours && <Loader2 className="h-4 w-4 me-1 animate-spin" />}{t("common:actions.save")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!aRefuser} onOpenChange={(o) => { if (!o) setARefuser(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>{t("sous_traitance:refuse_dialog.title")}</DialogTitle></DialogHeader>

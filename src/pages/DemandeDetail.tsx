@@ -978,8 +978,8 @@ const DemandeDetail = () => {
           fields={[
             { key: "intituleMarche", label: t("demandes:detail.fields.marche"), type: "text", value: selected.intituleMarche ?? "" },
             { key: "referenceAppelOffre", label: t("demandes:detail.fields.reference_appel_offre"), type: "text", value: selected.referenceAppelOffre ?? "", maxLength: 100 },
-            { key: "creditInterieur", label: "Crédit intérieur", type: "number", value: selected.creditInterieur ?? "" },
-            { key: "creditExterieur", label: "Crédit extérieur", type: "number", value: selected.creditExterieur ?? "" },
+            { key: "creditInterieur", label: t("common:admin_correction.champs.credit_interieur"), type: "number", value: selected.creditInterieur ?? "" },
+            { key: "creditExterieur", label: t("common:admin_correction.champs.credit_exterieur"), type: "number", value: selected.creditExterieur ?? "" },
           ]}
           documents={docs}
           docLabel={(code) => tTypeDocument(code)}
