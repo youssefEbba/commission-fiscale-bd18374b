@@ -569,7 +569,8 @@ const DemandesMiseEnPlace = () => {
       "";
     setMarcheForm(f => (f.intitule === undefined || f.intitule === "" ? { ...f, intitule: prefill } : f));
   }, [selectedCorrectionId]);
-  const canCreate = role === "AUTORITE_CONTRACTANTE" || role === "ENTREPRISE";
+  // Le droit exigé par le serveur, pas le rôle : l'entreprise suit la demande, l'autorité contractante la dépose.
+  const canCreate = DROITS.deposerMiseEnPlace(hasPermission);
 
   const lockedCorrectionIds = new Set<number>(
     certificats.filter(c => c.statut !== "ANNULE" && c.demandeCorrectionId).map(c => c.demandeCorrectionId as number)
@@ -592,7 +593,7 @@ const DemandesMiseEnPlace = () => {
               <Award className="h-6 w-6 text-primary" />
               {t("mise_en_place:list.title")}
             </h1>
-            <p className="text-muted-foreground text-sm mt-1">{t("mise_en_place:list.subtitle")}</p>
+            <p className="text-muted-foreground text-sm mt-1">{t(canCreate ? "mise_en_place:list.subtitle" : "mise_en_place:list.subtitle_suivi")}</p>
           </div>
           <div className="flex gap-2">
             {canCreate && (

@@ -2,6 +2,7 @@
   "list": {
     "title": "Demandes de mise en place du crédit d'impôt",
     "subtitle": "Créer et suivre les demandes de mise en place",
+    "subtitle_suivi": "Suivre les demandes de mise en place",
     "search_placeholder": "Rechercher…",
     "filter_all": "Tous les statuts",
     "empty": "Aucune demande",
@@ -201,6 +202,15 @@
       "message_placeholder": "Message explicatif (obligatoire)",
       "submit": "Envoyer",
       "title": "Déposer les compléments demandés"
+    },
+    "tresor": {
+      "transmission_aide": "Le certificat est généré à partir des montants arrêtés, puis transmis au Président qui le signe. Le crédit devient utilisable à sa signature.",
+      "transmission_bloquee": "Renseignez les montants et réglez les demandes de pièces encore ouvertes avant de transmettre.",
+      "informe_seulement": "Dossier instruit par le Trésor : vous en êtes informé, aucune action n'est attendue de votre part.",
+      "prepare_par_tresor": "Le Trésor a ouvert le crédit et préparé le certificat : relisez-le, puis signez.",
+      "ouvrir_certificat_prepare": "Ouvrir le certificat préparé",
+      "confirm_title": "Ouvrir le crédit {{ref}} et transmettre au Président",
+      "confirm_text": "Les montants seront arrêtés et le certificat généré sera transmis au Président pour signature. Le crédit ne sera utilisable qu'après sa signature."
     }
   },
   "actions": {
@@ -211,7 +221,8 @@
     "reject_temp": "Rejet temporaire",
     "take_charge": "Prendre en charge",
     "set_montants": "Renseigner montants",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "ouvrir_transmettre": "Ouvrir le crédit et transmettre au Président"
   },
   "dialogs": {
     "create": {
@@ -394,7 +405,8 @@
     "statut_changed": "Statut: {{statut}}",
     "duplicate_active": "Un certificat de crédit actif existe déjà pour cette demande de correction.",
     "upload_failures": "Échec upload: {{list}}",
-    "complement_uploaded": "Complément déposé"
+    "complement_uploaded": "Complément déposé",
+    "transmis_president": "Crédit ouvert : le certificat a été transmis au Président pour signature"
   },
   "equipements": {
     "banner_title": "Véhicules et équipements sous régime (plaques TT)",

@@ -44,6 +44,15 @@ export const certificatCreditApi = {
   reject: (id: number, motif: string) =>
     apiFetch<CertificatCreditDto>(`/certificats-credit/${id}/statut?statut=ANNULE&motif=${encodeURIComponent(motif)}`, { method: "PATCH" }),
   getDocuments: (id: number) => apiFetch<DocumentDto[]>(`/certificats-credit/${id}/documents`).then(normalizeDocs),
+  /**
+   * Circuit « Trésor » : la DGTCP ouvre le crédit et transmet au Président le certificat qu'elle a
+   * généré (version à signer, jamais montrée à l'entreprise).
+   */
+  transmettrePresident: (id: number, file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return apiFetch<CertificatCreditDto>(`/certificats-credit/${id}/transmission-president`, { method: "POST", rawBody: formData });
+  },
   uploadDocument: (id: number, type: string, file: File, message?: string, modeApposition?: ModeApposition) => {
     const formData = new FormData();
     formData.append("codeDocument", type);
@@ -184,7 +193,9 @@ export type UtilisationStatut =
   // Émission du certificat d'utilisation par le Président (après LIQUIDEE / APUREE)
   | "CERTIFICAT_EMIS"
   // Contrôle DGTCP avant le Président (douane)
-  | "TRANSMISE_AU_PRESIDENT";
+  | "TRANSMISE_AU_PRESIDENT"
+  // Circuit « Trésor » : la DGTCP a renvoyé le bulletin à la Douane pour correction
+  | "EN_CORRECTION_DGD";
 export type UtilisationType = "DOUANIER" | "TVA_INTERIEURE";
 
 
@@ -309,6 +320,14 @@ export interface UtilisationCreditDto {
   /** Vrai une fois le crédit débité (liquidation douane / apurement TVA). Faux : dossier de l'ancien ordre pas encore débité.
    */
   creditDebite?: boolean;
+  /**
+   * Circuit « Trésor » : la DGTCP instruit seule (la Douane corrige sur demande) et génère le
+   * certificat que le Président signe. Faux pour les dossiers déposés avant ce circuit.
+   */
+  circuitTresor?: boolean;
+  /** Circuit « Trésor » : motif et date de la dernière demande de correction adressée à la Douane. */
+  motifCorrectionDgd?: string | null;
+  dateDemandeCorrectionDgd?: string | null;
   /** Montant imputé avant la correction du Président (null sans correction). */
   montantImputeAvantModification?: number | null;
   motifModificationPresident?: string | null;
@@ -413,6 +432,8 @@ export type TypeDocumentUtilisation =
   | "DECLARATION_TVA"
   | "DECOMPTE"
   | "RECU_DEPOT"
+  // Circuit « Trésor » : certificat généré par la DGTCP, avant la signature du Président (interne).
+  | "CERTIFICAT_UTILISATION_A_SIGNER"
   | "AUTRE";
 
 export const UTILISATION_DOC_TYPES_DOUANE: readonly TypeDocumentUtilisation[] = [

@@ -207,7 +207,8 @@
     "confirm": "Supprimer définitivement"
   },
   "statut": {
-    "cloturee_transfert": "Clôturée (transfert)"
+    "cloturee_transfert": "Clôturée (transfert)",
+    "vise_tresor": "Liquidation validée"
   },
   "toast": {
     "fields_required": "Champs requis",
@@ -578,7 +579,16 @@
     "attente_certificat_president_debite": "Crédit débité. Le Président peut corriger les montants, puis émet et signe le certificat d'utilisation.",
     "attente_cloture": "Certificat d'utilisation émis, crédit débité. La DGTCP clôture l'utilisation.",
     "attente_quittance_dgi_validee": "Demande validée par la DGTCP. L'entreprise obtient la quittance auprès de la DGI, qui la dépose.",
-    "attente_apurement": "Quittance DGI déposée. La DGTCP procède à l'apurement."
+    "attente_apurement": "Quittance DGI déposée. La DGTCP procède à l'apurement.",
+    "tresor_attente_prise_en_charge": "Le Trésor (DGTCP) doit prendre en charge le dossier.",
+    "tresor_attente_validation_liquidation": "Le Trésor vérifie le bulletin : il valide la liquidation ou demande une correction à la Douane.",
+    "tresor_attente_validation_tva": "Le Trésor vérifie la demande de TVA intérieure.",
+    "tresor_attente_correction_dgd": "La Douane corrige le bulletin à la demande du Trésor, puis le lui renvoie.",
+    "tresor_attente_quittances": "Le Trésor enregistre ses quittances, puis liquide le crédit.",
+    "tresor_attente_quittance_dgi": "Le Trésor saisit la quittance DGI, puis apure le crédit.",
+    "tresor_attente_generation_certificat": "Le Trésor génère le certificat d'utilisation et le transmet au Président avec les quittances.",
+    "tresor_attente_signature": "Le Président signe le certificat d'utilisation ; les pièces seront alors disponibles pour l'entreprise.",
+    "tresor_attente_cheque": "Liquidation validée par le Trésor : l'entreprise saisit son chèque certifié pour la part à payer, puis le Trésor enregistre ses quittances."
   },
   "certificat_utilisation": {
     "title": "Certificat d'utilisation",
@@ -669,5 +679,27 @@
     "erreur_invalide": "Montant invalide.",
     "erreur_hausse_douane": "En douane, les montants imputés ne peuvent que baisser.",
     "mention": "Montant corrigé par le Président le {{date}} (montant imputé avant correction : {{avant}})"
+  },
+  "circuit_tresor": {
+    "informe_seulement": "Dossier instruit par le Trésor : vous en êtes informé, aucune action n'est attendue de votre part.",
+    "motif_correction_titre": "Correction demandée par le Trésor :",
+    "corriger_bulletin": "Corriger le bulletin et le renvoyer au Trésor",
+    "correction_titre": "Corriger le bulletin — {{ref}}",
+    "renvoyer_tresor": "Renvoyer au Trésor",
+    "correction_renvoyee": "Bulletin corrigé et renvoyé au Trésor",
+    "demander_correction": "Demander une correction à la Douane",
+    "demande_correction_aide": "Le dossier part à la Douane, qui corrige le bulletin (droits complémentaires, affectation d'une ligne) et vous le renvoie.",
+    "motif": "Motif de la demande",
+    "envoyer_demande": "Envoyer à la Douane",
+    "correction_demandee": "Demande de correction envoyée à la Douane",
+    "valider_liquidation": "Valider la liquidation",
+    "liquidation_validee": "Liquidation validée par le Trésor",
+    "aide_instruction": "Vérifiez le bulletin : validez la liquidation, ou demandez une correction à la Douane si des droits complémentaires sont à prévoir.",
+    "confirm_validation_titre": "Valider la liquidation — {{ref}}",
+    "confirm_validation_texte": "Les affectations du bulletin sont retenues. S'il reste une part à payer, l'entreprise saisira son chèque certifié ; sinon vous enregistrerez directement les quittances.",
+    "confirm_validation_montant": "Montant pris en charge par le crédit",
+    "generer_transmettre": "Générer le certificat d'utilisation et transmettre au Président",
+    "transmis_president": "Certificat d'utilisation généré et transmis au Président avec les quittances",
+    "bulletin_requis": "Le bulletin annoté est obligatoire pour renvoyer la correction au Trésor."
   }
 }

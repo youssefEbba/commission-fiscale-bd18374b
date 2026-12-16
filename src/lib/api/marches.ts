@@ -202,6 +202,11 @@ export interface CertificatCreditDto extends CertificatRecapFiscal {
   entrepriseNom?: string;
   entrepriseRaisonSociale?: string;
   statut: CertificatStatut;
+  /**
+   * Circuit « Trésor » : la DGTCP instruit seule, ouvre le crédit et transmet le certificat au
+   * Président ; les autres membres sont notifiés. Faux pour les dossiers déposés avant ce circuit.
+   */
+  circuitTresor?: boolean;
   montantDouane?: number;
   montantInterieur?: number;
   montantTotal?: number;

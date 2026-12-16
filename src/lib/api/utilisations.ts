@@ -61,9 +61,29 @@ export const utilisationCreditApi = {
       rawBody: fd,
     });
   },
-  /** DGTCP — transmission au Président une fois le crédit débité (LIQUIDEE en douane, APUREE en TVA). Statut → TRANSMISE_AU_PRESIDENT. */
-  transmettrePresident: (id: number) =>
-    apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/transmission-president`, { method: "POST" }),
+  /**
+   * DGTCP — transmission au Président une fois le crédit débité (LIQUIDEE en douane, APUREE en TVA). Statut → TRANSMISE_AU_PRESIDENT.
+   * Circuit « Trésor » : `file` est le certificat d'utilisation généré par la DGTCP, à signer (obligatoire).
+   */
+  transmettrePresident: (id: number, file?: File | null) => {
+    if (!file) return apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/transmission-president`, { method: "POST" });
+    const fd = new FormData();
+    fd.append("file", file);
+    return apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/transmission-president`, { method: "POST", rawBody: fd });
+  },
+  /** Circuit « Trésor » — la DGTCP demande à la Douane de corriger le bulletin. Statut → EN_CORRECTION_DGD. */
+  demanderCorrectionDgd: (id: number, motif: string) =>
+    apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/correction-dgd/demande`, { method: "POST", body: { motif } }),
+  /** Circuit « Trésor » — la Douane corrige le bulletin (même format que le visa) et le renvoie au Trésor. Statut → EN_VERIFICATION. */
+  corrigerParDgd: (id: number, decisions: DecisionLigneRequest[], file: File) => {
+    const fd = new FormData();
+    fd.append("decisions", JSON.stringify(decisions));
+    fd.append("file", file);
+    return apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/correction-dgd`, { method: "POST", rawBody: fd });
+  },
+  /** Circuit « Trésor » — la DGTCP valide la liquidation du bulletin. Statut → VISE. */
+  validerLiquidationTresor: (id: number) =>
+    apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/validation-tresor`, { method: "POST" }),
   /**
    * Président (ou ADMIN_SI) — correction des montants avant l'émission (TRANSMISE_AU_PRESIDENT, crédit débité).
    * Douane : `{droitsImputes?, tvaImputee?, motif}` à la baisse ; TVA : `{montantTVA?, tvaDeductibleUtilisee?, motif}`.

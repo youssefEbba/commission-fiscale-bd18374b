@@ -51,7 +51,7 @@ export const CERTIFICAT_STATUT_VALUES: readonly CertificatStatut[] = [
 export const UTILISATION_STATUT_VALUES: readonly UtilisationStatut[] = [
   "BROUILLON",
   "DEMANDEE", "INCOMPLETE", "A_RECONTROLER",
-  "EN_VERIFICATION", "VISE",
+  "EN_VERIFICATION", "EN_CORRECTION_DGD", "VISE",
   "VALIDEE", "LIQUIDEE", "APUREE", "REJETEE",
   "CLOTUREE",
   "EN_CONTROLE_DGD",

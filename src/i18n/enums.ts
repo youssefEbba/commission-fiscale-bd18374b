@@ -29,10 +29,18 @@ export const tStatutUtilisation = (v?: string | null) => tEnum("statut_utilisati
  * La mention « (transfert) » n'apparaît que pour une clôture explicitement liée à un transfert
  * (`parTransfert`), jamais déduite du seul type douanier.
  */
-export const tUtilisationStatutContextualise = (statut?: string | null, opts?: { parTransfert?: boolean | null }): string => {
+export const tUtilisationStatutContextualise = (
+  statut?: string | null,
+  opts?: { parTransfert?: boolean | null; circuitTresor?: boolean | null },
+): string => {
   if (statut === "CLOTUREE" && opts?.parTransfert === true) {
     const k = "utilisations:statut.cloturee_transfert";
     const r = traduire(k);
+    if (r) return r;
+  }
+  // Circuit « Trésor » : la liquidation est validée par le Trésor, pas visée par la Douane.
+  if (statut === "VISE" && opts?.circuitTresor === true) {
+    const r = traduire("utilisations:statut.vise_tresor");
     if (r) return r;
   }
   return tStatutUtilisation(statut);

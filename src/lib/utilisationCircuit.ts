@@ -5,13 +5,18 @@
 //            → TRANSMISE_AU_PRESIDENT → CERTIFICAT_EMIS → CLOTUREE.
 // Dossiers déjà engagés dans l'ancien ordre (certificat avant débit) : `creditDebite` faux à
 // TRANSMISE_AU_PRESIDENT / CERTIFICAT_EMIS — ils terminent émission → Trésor/DGI → débit.
+// Circuit « Trésor » (dossiers déposés depuis décembre 2026, `circuitTresor`) : la DGTCP instruit
+// seule. Douane : DEMANDEE → EN_VERIFICATION (DGTCP) ⇄ EN_CORRECTION_DGD (sur demande) → VISE
+// (liquidation validée) → [CHEQUE_SAISI si part à payer] → QUITTANCES_ENREGISTREES → LIQUIDEE
+// → TRANSMISE_AU_PRESIDENT (certificat généré par la DGTCP) → CERTIFICAT_EMIS. TVA : la quittance
+// DGI est saisie par la DGTCP. Les membres sont seulement notifiés.
 // Règles d'écran seulement : le serveur reste l'autorité (403 / 400 / 409).
 import type { UtilisationCreditDto } from "@/lib/api";
 
 export type CircuitUtilisation = Pick<
   UtilisationCreditDto,
   "type" | "statut" | "creditDebite" | "numeroCertificatUtilisation" | "dateCertificatUtilisation"
->;
+> & Partial<Pick<UtilisationCreditDto, "circuitTresor" | "totalAPayer">>;
 
 const isDouane = (u: CircuitUtilisation) => u.type === "DOUANIER";
 const isTVA = (u: CircuitUtilisation) => u.type === "TVA_INTERIEURE";
@@ -28,8 +33,38 @@ export const isAncienOrdre = (u: CircuitUtilisation) =>
   ((isDouane(u) && (u.statut === "TRANSMISE_AU_PRESIDENT" || u.statut === "CERTIFICAT_EMIS")) ||
     (isTVA(u) && u.statut === "CERTIFICAT_EMIS"));
 
-/** DGTCP « Envoyer au Trésor » : après le chèque, ou certificat émis de l'ancien ordre. */
+/** Dossier du circuit « Trésor » : la DGTCP instruit seule, les autres membres sont notifiés. */
+export const estCircuitTresor = (u: Pick<UtilisationCreditDto, "circuitTresor">) => u.circuitTresor === true;
+
+/** Une part du bulletin reste à payer par l'entreprise (chèque certifié). */
+const partAPayer = (u: CircuitUtilisation) => Number(u.totalAPayer ?? 0) > 0;
+
+/** Circuit « Trésor », DGTCP : prise en charge du dossier douane (ou reprise après un rejet résolu). */
+export const peutPrendreEnChargeTresor = (u: CircuitUtilisation) =>
+  estCircuitTresor(u) && isDouane(u) && (u.statut === "DEMANDEE" || u.statut === "A_RECONTROLER");
+
+/** Circuit « Trésor », DGTCP : demander une correction à la Douane, pendant l'instruction. */
+export const peutDemanderCorrectionDgd = (u: CircuitUtilisation) =>
+  estCircuitTresor(u) && isDouane(u) && u.statut === "EN_VERIFICATION";
+
+/** Circuit « Trésor », DGTCP : valider la liquidation du bulletin. */
+export const peutValiderLiquidationTresor = peutDemanderCorrectionDgd;
+
+/** Circuit « Trésor », DGD : corriger le bulletin à la demande du Trésor. */
+export const peutCorrigerDgd = (u: CircuitUtilisation) =>
+  estCircuitTresor(u) && isDouane(u) && u.statut === "EN_CORRECTION_DGD";
+
+/** Chèque attendu de l'entreprise : bulletin visé, et dans le circuit « Trésor » seulement s'il reste une part à payer. */
+export const chequeAttendu = (u: CircuitUtilisation) =>
+  isDouane(u) && (u.statut === "EN_CONTROLE_DGD" || u.statut === "VISE") && (!estCircuitTresor(u) || partAPayer(u));
+
+/** Circuit « Trésor », DGTCP : quittances après le chèque, ou dès la validation s'il ne reste rien à payer. */
+export const peutSaisirQuittancesTresor = (u: CircuitUtilisation) =>
+  estCircuitTresor(u) && isDouane(u) && (u.statut === "CHEQUE_SAISI" || (u.statut === "VISE" && !partAPayer(u)));
+
+/** DGTCP « Envoyer au Trésor » (ancien circuit) : après le chèque, ou certificat émis de l'ancien ordre. */
 export const peutEnvoyerTresor = (u: CircuitUtilisation) =>
+  !estCircuitTresor(u) &&
   isDouane(u) && (u.statut === "CHEQUE_SAISI" || (u.statut === "CERTIFICAT_EMIS" && !isCreditDebite(u)));
 
 /** DGI « Quittance » : après validation (ou modification avant l'apurement), ou certificat émis de l'ancien ordre. */
@@ -37,9 +72,14 @@ export const peutDeposerQuittanceDgi = (u: CircuitUtilisation) =>
   isTVA(u) &&
   (u.statut === "VALIDEE" || u.statut === "QUITTANCE_DGI_ENREGISTREE" || (u.statut === "CERTIFICAT_EMIS" && !isCreditDebite(u)));
 
-/** DGTCP « Transmettre au Président » : une fois le crédit débité, si le certificat n'est pas déjà émis. */
+/**
+ * DGTCP « Transmettre au Président » : une fois le crédit débité, si le certificat n'est pas déjà émis.
+ * Circuit « Trésor » : le numéro est réservé par la DGTCP juste avant la transmission ; il ne
+ * signale donc pas un certificat émis (une transmission interrompue doit pouvoir être reprise).
+ */
 export const peutTransmettrePresident = (u: CircuitUtilisation) =>
-  ((isDouane(u) && u.statut === "LIQUIDEE") || (isTVA(u) && u.statut === "APUREE")) && !certificatDejaEmis(u);
+  ((isDouane(u) && u.statut === "LIQUIDEE") || (isTVA(u) && u.statut === "APUREE")) &&
+  (estCircuitTresor(u) || !certificatDejaEmis(u));
 
 /** Président (ou ADMIN_SI) : correction des montants avant l'émission, dossier débité seulement. */
 export const peutModifierMontantsPresident = (u: CircuitUtilisation) =>
@@ -48,7 +88,8 @@ export const peutModifierMontantsPresident = (u: CircuitUtilisation) =>
 /** Clôture : certificat émis sur un dossier débité, ou ancien ordre arrivé au débit après l'émission. */
 export const isUtilisationCloturable = (u: CircuitUtilisation) =>
   (u.statut === "CERTIFICAT_EMIS" && isCreditDebite(u)) ||
-  (((isDouane(u) && u.statut === "LIQUIDEE") || (isTVA(u) && u.statut === "APUREE")) && certificatDejaEmis(u));
+  (!estCircuitTresor(u) &&
+    ((isDouane(u) && u.statut === "LIQUIDEE") || (isTVA(u) && u.statut === "APUREE")) && certificatDejaEmis(u));
 
 /** Un dossier débité ne reçoit plus de rejet temporaire ni définitif (409 serveur). */
 export const peutEtreRejete = (u: Pick<UtilisationCreditDto, "creditDebite">) => !isCreditDebite(u);
@@ -63,11 +104,15 @@ export const resultatDebitVisible = (u: CircuitUtilisation) =>
 /** Statuts où la carte du certificat d'utilisation s'affiche (ou un numéro déjà émis). */
 export const CU_CARD_STATUTS: readonly string[] = ["TRANSMISE_AU_PRESIDENT", "CERTIFICAT_EMIS", "CLOTUREE"];
 export const carteCertificatVisible = (u: CircuitUtilisation) =>
-  CU_CARD_STATUTS.includes(u.statut) || !!u.numeroCertificatUtilisation;
+  CU_CARD_STATUTS.includes(u.statut) || (!estCircuitTresor(u) && !!u.numeroCertificatUtilisation);
 
 /** Clé du message « Prochaine étape » (`utilisations:next_step.*`), ou `null`. */
 export function etapeSuivante(u: CircuitUtilisation): string | null {
   const s = u.statut;
+  if (estCircuitTresor(u)) {
+    const cle = etapeSuivanteCircuitTresor(u);
+    if (cle) return cle;
+  }
   if (s === "TRANSMISE_AU_PRESIDENT") return isCreditDebite(u) ? "attente_certificat_president_debite" : "attente_certificat_president";
   if (s === "CERTIFICAT_EMIS") {
     if (isCreditDebite(u)) return "attente_cloture";
@@ -85,6 +130,19 @@ export function etapeSuivante(u: CircuitUtilisation): string | null {
   if (s === "CHEQUE_SAISI") return "attente_envoi_tresor_cheque";
   if (s === "ENVOYEE_AU_TRESOR") return "attente_quittances";
   if (s === "QUITTANCES_ENREGISTREES") return "attente_liquidation";
+  return null;
+}
+
+function etapeSuivanteCircuitTresor(u: CircuitUtilisation): string | null {
+  const s = u.statut;
+  if (s === "DEMANDEE" || s === "A_RECONTROLER") return "tresor_attente_prise_en_charge";
+  if (s === "EN_CORRECTION_DGD") return "tresor_attente_correction_dgd";
+  if (s === "EN_VERIFICATION") return isDouane(u) ? "tresor_attente_validation_liquidation" : "tresor_attente_validation_tva";
+  if (isDouane(u) && s === "VISE") return partAPayer(u) ? "tresor_attente_cheque" : "tresor_attente_quittances";
+  if (isDouane(u) && s === "CHEQUE_SAISI") return "tresor_attente_quittances";
+  if (isTVA(u) && s === "VALIDEE") return "tresor_attente_quittance_dgi";
+  if ((isDouane(u) && s === "LIQUIDEE") || (isTVA(u) && s === "APUREE")) return "tresor_attente_generation_certificat";
+  if (s === "TRANSMISE_AU_PRESIDENT") return "tresor_attente_signature";
   return null;
 }
 

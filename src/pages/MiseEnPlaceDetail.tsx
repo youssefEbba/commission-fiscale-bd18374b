@@ -34,12 +34,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import {
   Award, ArrowLeft, Loader2, FileText, CheckCircle, XCircle, ShieldCheck,
-  AlertTriangle, History, Wallet, Upload, MessageSquare, Send, Download, PenLine,
+  AlertTriangle, History, Wallet, Upload, MessageSquare, Send, Download, PenLine, Info,
 } from "lucide-react";
 import { generateCertificatToSignPdf } from "@/lib/certificatSignaturePdf";
 import { trackDocumentTask } from "@/lib/openDocument";
 import PresidentSignDialog from "@/components/signatures/PresidentSignDialog";
-import AdminCorrectionCard, { type AdminCorrectionField } from "@/components/admin/AdminCorrectionCard";
+import AdminCorrectionCard from "@/components/admin/AdminCorrectionCard";
+import { champsCorrectionCertificat, controleCorrectionCertificat } from "@/lib/adminCorrectionCertificat";
 import CertificatAdminVisasCard from "@/components/admin/CertificatAdminVisasCard";
 
 
@@ -49,7 +50,7 @@ import { tStatutCertificat, tStatutDemande, tTypeDocument } from "@/i18n/enums";
 import { formatDate, formatAmount, formatNumber } from "@/i18n/format";
 import { displayRef } from "@/lib/displayRef";
 import { requiredVisasCertificat, isRoleExcluded } from "@/lib/visas";
-import { certificatAmountRestriction, canCorrectCertificatField, canManuallySetCertificatStatus, type UtilisationPresence } from "@/lib/certificatEditability";
+import { certificatAmountRestriction, canManuallySetCertificatStatus, type UtilisationPresence } from "@/lib/certificatEditability";
 import { RecuDepotCard } from "@/components/documents/RecuDepotCard";
 import { peutVoirRecu } from "@/lib/recuDepot";
 import { recuMiseEnPlace } from "@/lib/recuDepotPdf";
@@ -122,6 +123,8 @@ const MiseEnPlaceDetail = () => {
   const [montantCordon, setMontantCordon] = useState("");
   // Confirmation (avec montants) avant l'ouverture du certificat par le Président.
   const [confirmOuverture, setConfirmOuverture] = useState(false);
+  const [confirmTransmission, setConfirmTransmission] = useState(false);
+  const [transmitting, setTransmitting] = useState(false);
   const [montantTVAInt, setMontantTVAInt] = useState("");
   const [recapA, setRecapA] = useState("");
   const [recapB, setRecapB] = useState("");
@@ -277,17 +280,23 @@ const MiseEnPlaceDetail = () => {
   const requiredVisas = requiredVisasCertificat(correction);
   const dgdRequired = requiredVisas.includes("DGD");
   const dgiRequired = requiredVisas.includes("DGI");
-  const visibleDecisionRoles = DECISION_ROLES_LIST.filter(r => r === "PRESIDENT" || requiredVisas.includes(r as any));
+  // Circuit « Trésor » : la DGTCP instruit seule et le Président signe ; les autres membres sont
+  // seulement notifiés. Les dossiers déposés avant ce circuit gardent les visas DGI, DGD et DGTCP.
+  const circuitTresor = c.circuitTresor === true;
+  const visibleDecisionRoles = circuitTresor
+    ? DECISION_ROLES_LIST.filter(r => r === "DGTCP" || r === "PRESIDENT")
+    : DECISION_ROLES_LIST.filter(r => r === "PRESIDENT" || requiredVisas.includes(r as any));
   const roleExcluded = isRoleExcluded(role as string, correction);
 
-  const isControlRole = ["DGI", "DGD", "DGTCP"].includes(role as string) && !roleExcluded;
-  const isDecisionRole = ["DGI", "DGTCP", "DGD", "PRESIDENT"].includes(role as string) && !roleExcluded;
+  const isControlRole = (circuitTresor ? role === "DGTCP" : ["DGI", "DGD", "DGTCP"].includes(role as string)) && !roleExcluded;
+  const isDecisionRole = (circuitTresor ? ["DGTCP", "PRESIDENT"] : ["DGI", "DGTCP", "DGD", "PRESIDENT"]).includes(role as string) && !roleExcluded;
+  const informeSeulement = circuitTresor && ["DGI", "DGD", "DGB"].includes(role as string);
   const isACOrEntreprise = role === "AUTORITE_CONTRACTANTE" || role === "ENTREPRISE";
   const isClosed = ["OUVERT", "ANNULE", "CLOTURE"].includes(c.statut);
   const amountRestriction = certificatAmountRestriction(c.statut, utilisationPresence);
 
   const isInControle = c.statut === "EN_CONTROLE" || c.statut === "INCOMPLETE" || c.statut === "A_RECONTROLER";
-  const canDoVisa = isControlRole && isInControle && !myHasVisa && !myHasOpenRejet;
+  const canDoVisa = !circuitTresor && isControlRole && isInControle && !myHasVisa && !myHasOpenRejet;
   const canDoRejetTemp = isControlRole && isInControle && !myHasVisa;
 
   const canMontants = role === "DGTCP" && isInControle && c.montantCordon == null && !amountRestriction;
@@ -296,6 +305,23 @@ const MiseEnPlaceDetail = () => {
   const canAnnuler = hasPermission("mise_en_place.annuler") && !["OUVERT", "CLOTURE", "ANNULE"].includes(c.statut);
 
   const hasCertDoc = docs.some(d => ((d as any).codeDocument ?? d.type) === "CERTIFICAT_CREDIT_IMPOTS" && d.actif !== false);
+  const certificatASigner = docs.find(d => ((d as any).codeDocument ?? d.type) === "CERTIFICAT_CREDIT_A_SIGNER" && d.actif !== false);
+  const canTransmettreTresor = circuitTresor && role === "DGTCP" && (c.statut === "EN_CONTROLE" || c.statut === "A_RECONTROLER");
+  const transmissionBloquee = dgtcpMontantsRequired || myHasOpenRejet;
+
+  const handleTransmettre = async () => {
+    setConfirmTransmission(false);
+    setTransmitting(true);
+    try {
+      const blob = await generateCertificatToSignPdf(c, { entreprise, marche, convention, autorite }, { save: false });
+      const nom = `certificat-a-signer-${String(c.reference || c.numero || c.id).replace(/[^a-z0-9_-]/gi, "_")}.pdf`;
+      await certificatCreditApi.transmettrePresident(c.id, new File([blob], nom, { type: "application/pdf" }));
+      okToast(t("mise_en_place:toast.transmis_president"));
+      fetchData();
+    } catch (e: any) {
+      errToast(e.message);
+    } finally { setTransmitting(false); }
+  };
 
   const handleStatut = async (statut: CertificatStatut) => {
     if (!canManuallySetCertificatStatus(statut)) return;
@@ -460,7 +486,7 @@ const MiseEnPlaceDetail = () => {
   const isMyTab = (role as string) === r;
 
   const isControlTab = ["DGI", "DGD", "DGTCP"].includes(r);
-  const tabCanVisa = isMyTab && isControlTab && isInControle && !tabHasVisa && !openRejets.length && !(r === "DGTCP" && c.montantCordon == null);
+  const tabCanVisa = !circuitTresor && isMyTab && isControlTab && isInControle && !tabHasVisa && !openRejets.length && !(r === "DGTCP" && c.montantCordon == null);
   const tabCanRejetTemp = isMyTab && isControlTab && isInControle && !tabHasVisa;
 
   const presidentValidated = r === "PRESIDENT" && ["OUVERT", "CLOTURE"].includes(c.statut);
@@ -659,10 +685,40 @@ const MiseEnPlaceDetail = () => {
                 </Button>
               )}
 
+              {canTransmettreTresor && (
+                <div className="w-full space-y-1">
+                  <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" disabled={transmitting || transmissionBloquee} onClick={() => setConfirmTransmission(true)}>
+                    {transmitting ? <Loader2 className="h-4 w-4 me-1 animate-spin" /> : <Send className="h-4 w-4 me-1" />}
+                    {t("mise_en_place:actions.ouvrir_transmettre")}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {transmissionBloquee ? t("mise_en_place:detail.tresor.transmission_bloquee") : t("mise_en_place:detail.tresor.transmission_aide")}
+                  </p>
+                </div>
+              )}
+
+              {informeSeulement && (
+                <div className="w-full flex items-center gap-2 p-2 rounded bg-blue-50 border border-blue-200 text-blue-800 text-sm">
+                  <Info className="h-4 w-4 shrink-0" />
+                  <span>{t("mise_en_place:detail.tresor.informe_seulement")}</span>
+                </div>
+              )}
+
               {role === "PRESIDENT" && c.statut === "EN_VALIDATION_PRESIDENT" && (
                 <div className="w-full space-y-3">
                   {/* Avertissement non bloquant au moment d'ouvrir le crédit */}
                   <EquipementsBanner present={c.equipementsPresents} demandeId={c.demandeCorrectionId} />
+                  {circuitTresor && (
+                    <div className="flex flex-wrap items-center gap-2 p-2 rounded bg-blue-50 border border-blue-200 text-blue-800 text-sm">
+                      <Info className="h-4 w-4 shrink-0" />
+                      <span>{t("mise_en_place:detail.tresor.prepare_par_tresor")}</span>
+                      {certificatASigner && (
+                        <DocumentButton doc={{ url: getDocFileUrl(certificatASigner) || undefined, id: certificatASigner.id, nomFichier: certificatASigner.nomFichier }} variant="link" iconClassName="h-3 w-3 me-1" className="h-auto p-0 text-xs text-primary">
+                          {t("mise_en_place:detail.tresor.ouvrir_certificat_prepare")}
+                        </DocumentButton>
+                      )}
+                    </div>
+                  )}
                   {!hasCertDoc && (
                     <div>
                       <Button
@@ -703,7 +759,7 @@ const MiseEnPlaceDetail = () => {
                   {t("mise_en_place:actions.cancel")}
                 </Button>
               )}
-              {!isDecisionRole && !isACOrEntreprise && !canAnnuler && !canMontants && !(role === "PRESIDENT" && c.statut === "EN_VALIDATION_PRESIDENT") && (
+              {!isDecisionRole && !isACOrEntreprise && !canAnnuler && !canMontants && !informeSeulement && !(role === "PRESIDENT" && c.statut === "EN_VALIDATION_PRESIDENT") && (
                 <p className="text-sm text-muted-foreground">{t("mise_en_place:detail.actions_block.no_action_for_role")}</p>
               )}
             </div>
@@ -1261,29 +1317,8 @@ const MiseEnPlaceDetail = () => {
         <AdminCorrectionCard
           entity="CERTIFICAT"
           entityId={c.id}
-          fields={([
-            { key: "dateValidite", label: "Date de validité", type: "date", value: c.dateValidite ?? "" },
-            {
-              key: "montantCordon", label: "Montant cordon", type: "number", value: c.montantCordon ?? "",
-              hint: "Refusé (409) si des demandes d'utilisation existent déjà sur ce certificat.",
-            },
-            {
-              key: "montantTVAInterieure", label: "Montant TVA intérieure", type: "number", value: c.montantTVAInterieure ?? "",
-              hint: "Refusé (409) si des demandes d'utilisation existent déjà sur ce certificat.",
-            },
-            { key: "valeurDouaneFournitures", label: "(a) Valeur en douane des fournitures", type: "number", value: c.valeurDouaneFournitures ?? "" },
-            { key: "droitsEtTaxesDouaneHorsTva", label: "(b) Droits et taxes hors TVA", type: "number", value: c.droitsEtTaxesDouaneHorsTva ?? "" },
-            { key: "tvaImportationDouane", label: "(d) TVA d'importation douane", type: "number", value: c.tvaImportationDouane ?? "" },
-            { key: "taxesConsommation", label: "(c) Taxes de consommation", type: "number", value: c.taxesConsommation ?? "" },
-            { key: "montantMarcheHt", label: "(f) Montant du marché HT", type: "number", value: c.montantMarcheHt ?? "" },
-            { key: "tvaCollecteeTravaux", label: "(g) TVA collectée sur les travaux", type: "number", value: c.tvaCollecteeTravaux ?? "" },
-          ] satisfies AdminCorrectionField[]).map(field => ({
-            ...field,
-            disabled: !canCorrectCertificatField(field.key, utilisationPresence),
-            hint: !canCorrectCertificatField(field.key, utilisationPresence)
-              ? t(`common:editability.${utilisationPresence === "present" ? "quota_used" : "usage_unknown"}`)
-              : field.hint,
-          }))}
+          fields={champsCorrectionCertificat(c, utilisationPresence)}
+          controle={controleCorrectionCertificat(c)}
           documents={docs.filter((d) => (d as any)._source === "certificat")}
           extraDocTypes={docTypesDemandables}
           docLabel={(code) => tTypeDocument(code)}
@@ -1372,6 +1407,23 @@ const MiseEnPlaceDetail = () => {
           onDone={fetchData}
         />
       )}
+      <ConfirmAmountDialog
+        open={confirmTransmission}
+        onOpenChange={setConfirmTransmission}
+        title={t("mise_en_place:detail.tresor.confirm_title", { ref: c.reference || "—" })}
+        description={t("mise_en_place:detail.tresor.confirm_text")}
+        amountLabel={t("mise_en_place:detail.president.confirm_amount")}
+        amount={fmtAmt((Number(c.montantCordon) || 0) + (Number(c.montantTVAInterieure) || 0))}
+        cancelLabel={t("common:actions.cancel")}
+        confirmLabel={t("mise_en_place:actions.ouvrir_transmettre")}
+        loading={transmitting}
+        onConfirm={handleTransmettre}
+      >
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div><p className="text-muted-foreground">{t("mise_en_place:detail.president.confirm_cordon")}</p><p className="font-medium">{fmtAmt(c.montantCordon)}</p></div>
+          <div><p className="text-muted-foreground">{t("mise_en_place:detail.president.confirm_tva")}</p><p className="font-medium">{fmtAmt(c.montantTVAInterieure)}</p></div>
+        </div>
+      </ConfirmAmountDialog>
       <ConfirmAmountDialog
         open={confirmOuverture}
         onOpenChange={setConfirmOuverture}

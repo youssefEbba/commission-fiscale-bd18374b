@@ -60,6 +60,8 @@ import { MontantsPresidentDialog } from "@/components/utilisations/MontantsPresi
 import {
   carteCertificatVisible, etapeSuivante, peutDeposerQuittanceDgi, peutEnvoyerTresor, peutEtreRejete,
   peutModifierMontantsPresident, peutTransmettrePresident, resultatDebitVisible, apercuApurementTva, montantQuittanceDgiInitial,
+  estCircuitTresor, peutPrendreEnChargeTresor, peutDemanderCorrectionDgd, peutValiderLiquidationTresor, peutCorrigerDgd,
+  chequeAttendu, peutSaisirQuittancesTresor,
 } from "@/lib/utilisationCircuit";
 import { displayRef } from "@/lib/displayRef";
 
@@ -108,6 +110,11 @@ const UtilisationDetail = () => {
   const [liqValeurs, setLiqValeurs] = useState<Record<number, string>>({});
   const [liqBulletinFile, setLiqBulletinFile] = useState<File | null>(null);
   const [liqLoading, setLiqLoading] = useState(false);
+  // Circuit « Trésor » : le même tableau sert à la Douane pour corriger le bulletin à la demande du Trésor.
+  const [liqMode, setLiqMode] = useState<"visa" | "correction">("visa");
+  const [showDemandeCorrection, setShowDemandeCorrection] = useState(false);
+  const [motifCorrection, setMotifCorrection] = useState("");
+  const [correctionLoading, setCorrectionLoading] = useState(false);
 
   // Apurement dialog
   const [showApur, setShowApur] = useState(false);
@@ -149,7 +156,7 @@ const UtilisationDetail = () => {
   // Clôture DGTCP (ou substitution ADMIN_SI avec motif)
   const [showCloture, setShowCloture] = useState(false);
   // Confirmations avec montant : validation TVA (DGTCP) et liquidation douane.
-  const [confirmGeste, setConfirmGeste] = useState<null | "VALIDER_TVA" | "LIQUIDER_DOUANE">(null);
+  const [confirmGeste, setConfirmGeste] = useState<null | "VALIDER_TVA" | "LIQUIDER_DOUANE" | "VALIDER_LIQUIDATION_TRESOR">(null);
   const [clotureMotif, setClotureMotif] = useState("");
   const [clotureLoading, setClotureLoading] = useState(false);
 
@@ -256,8 +263,14 @@ const UtilisationDetail = () => {
         const hasOverride = !isNaN(overrideNum) && overrideNum !== Number(l.valeur);
         return { ligneId: l.id, affectation: liqDecisions[l.id], ...(hasOverride ? { valeurTaxe: overrideNum } : {}) };
       });
-      await utilisationCreditApi.visaDgd(utilId, dec, liqBulletinFile);
-      toast({ title: t("utilisations:toast.visa_apposed_title"), description: t("utilisations:toast.visa_apposed_desc") });
+      if (liqMode === "correction") {
+        if (!liqBulletinFile) return;
+        await utilisationCreditApi.corrigerParDgd(utilId, dec, liqBulletinFile);
+        toast({ title: tSuccess(), description: t("utilisations:circuit_tresor.correction_renvoyee") });
+      } else {
+        await utilisationCreditApi.visaDgd(utilId, dec, liqBulletinFile);
+        toast({ title: t("utilisations:toast.visa_apposed_title"), description: t("utilisations:toast.visa_apposed_desc") });
+      }
       setShowLiq(false);
       setLiqDecisions({});
       setLiqValeurs({});
@@ -316,12 +329,54 @@ const UtilisationDetail = () => {
   const handleTransmettrePresident = async () => {
     setTransmissionLoading(true);
     try {
-      await utilisationCreditApi.transmettrePresident(utilId);
-      toast({ title: tSuccess(), description: t("utilisations:transmission_president.done") });
+      if (util && estCircuitTresor(util)) {
+        // Le certificat porte son numéro : réservé d'abord, puis composé et joint à la transmission.
+        const reserve = await utilisationCreditApi.reserverNumeroCertificatUtilisation(utilId);
+        const fresh = await utilisationCreditApi.getById(utilId).catch(() => reserve);
+        const prepared = {
+          ...util, ...fresh,
+          numeroCertificatUtilisation: fresh?.numeroCertificatUtilisation || reserve?.numeroCertificatUtilisation,
+          lignes: fresh?.lignes?.length ? fresh.lignes : util.lignes,
+        } as UtilisationCreditDto;
+        const blob = await generateCuPdf(prepared, { save: false });
+        const fichier = new File([blob as Blob], `certificat-utilisation-a-signer-${util.id}.pdf`, { type: "application/pdf" });
+        await utilisationCreditApi.transmettrePresident(utilId, fichier);
+        toast({ title: tSuccess(), description: t("utilisations:circuit_tresor.transmis_president") });
+      } else {
+        await utilisationCreditApi.transmettrePresident(utilId);
+        toast({ title: tSuccess(), description: t("utilisations:transmission_president.done") });
+      }
       fetchAll();
     } catch (e: unknown) {
       toast({ title: tError(), description: formatApiErrorMessage(e), variant: "destructive" });
     } finally { setTransmissionLoading(false); }
+  };
+
+  const handleDemanderCorrection = async () => {
+    const motif = motifCorrection.trim();
+    if (!motif) return;
+    setCorrectionLoading(true);
+    try {
+      await utilisationCreditApi.demanderCorrectionDgd(utilId, motif);
+      toast({ title: tSuccess(), description: t("utilisations:circuit_tresor.correction_demandee") });
+      setShowDemandeCorrection(false);
+      setMotifCorrection("");
+      fetchAll();
+    } catch (e: unknown) {
+      toast({ title: tError(), description: formatApiErrorMessage(e), variant: "destructive" });
+    } finally { setCorrectionLoading(false); }
+  };
+
+  const handleValiderLiquidationTresor = async () => {
+    setActionLoading(true);
+    try {
+      await utilisationCreditApi.validerLiquidationTresor(utilId);
+      toast({ title: tSuccess(), description: t("utilisations:circuit_tresor.liquidation_validee") });
+      setConfirmGeste(null);
+      fetchAll();
+    } catch (e: unknown) {
+      toast({ title: tError(), description: formatApiErrorMessage(e), variant: "destructive" });
+    } finally { setActionLoading(false); }
   };
 
   const handleEnvoyerTresor = async () => {
@@ -537,10 +592,17 @@ const UtilisationDetail = () => {
   const tvaDocTypes = isTVA ? getUtilisationDocTypesTVA(u.typeAchat) : [];
   const canUploadDoc = DROITS.deposerPieceUtilisation(hasPermission);
 
-  const canDGDVerify = role === "DGD" && isDouane && u.statut === "DEMANDEE";
-  const canDGDAnnoterEtViser = role === "DGD" && isDouane && ["DEMANDEE", "EN_VERIFICATION", "A_RECONTROLER"].includes(u.statut) && (u.lignes?.length || 0) > 0;
+  // Circuit « Trésor » : la DGTCP instruit seule ; la Douane ne corrige que sur demande.
+  const circuitTresor = estCircuitTresor(u);
+  const canDGDVerify = !circuitTresor && role === "DGD" && isDouane && u.statut === "DEMANDEE";
+  const canDGDAnnoterEtViser = !circuitTresor && role === "DGD" && isDouane && ["DEMANDEE", "EN_VERIFICATION", "A_RECONTROLER"].includes(u.statut) && (u.lignes?.length || 0) > 0;
+  const canDGDCorriger = role === "DGD" && peutCorrigerDgd(u) && (u.lignes?.length || 0) > 0;
+  const canDGTCPPrendreEnChargeDouane = role === "DGTCP" && peutPrendreEnChargeTresor(u);
+  const canDGTCPDemanderCorrection = role === "DGTCP" && peutDemanderCorrectionDgd(u);
+  const canDGTCPValiderLiquidation = role === "DGTCP" && peutValiderLiquidationTresor(u);
+  const informeSeulement = circuitTresor && ["DGD", "DGI", "DGB"].includes(role as string) && !canDGDCorriger;
   const isEntreprise = role === "ENTREPRISE" || role === "SOUS_TRAITANT" || role === "COMMISSION_RELAIS";
-  const canEntrepriseCheque = isEntreprise && isDouane && (u.statut === "EN_CONTROLE_DGD" || u.statut === "VISE");
+  const canEntrepriseCheque = isEntreprise && chequeAttendu(u);
   // Nouvel ordre : débit avant le certificat (utilisationCircuit) ; l'ancien ordre se termine d'après `creditDebite`.
   const canDGTCPTransmettre = role === "DGTCP" && peutTransmettrePresident(u);
   const canDGTCPEnvoyerTresor = role === "DGTCP" && peutEnvoyerTresor(u);
@@ -549,21 +611,24 @@ const UtilisationDetail = () => {
   // Déposant : le certificat d'utilisation et les pièces de sortie ne sont visibles qu'une fois communicables (serveur).
   const cuVisible = certificatUtilisationVisible(role, u);
   const piecesAdminReservees = isDeposantUtilisation(role) && !u.certificatUtilisationCommunicable;
-  const canDGTCPQuittances = role === "DGTCP" && isDouane && (u.statut === "ENVOYEE_AU_TRESOR" || u.statut === "QUITTANCES_ENREGISTREES");
-  const canDGTCPLiquider = role === "DGTCP" && isDouane && (u.statut === "QUITTANCES_ENREGISTREES" || u.statut === "VISE");
+  const canDGTCPQuittances = role === "DGTCP" && isDouane && (u.statut === "ENVOYEE_AU_TRESOR" || u.statut === "QUITTANCES_ENREGISTREES" || peutSaisirQuittancesTresor(u));
+  const canDGTCPLiquider = role === "DGTCP" && isDouane && (u.statut === "QUITTANCES_ENREGISTREES" || (u.statut === "VISE" && !circuitTresor));
   const clotureMode = utilisationClotureMode(role, hasPermission, u);
-  const canDGIQuittance = role === "DGI" && peutDeposerQuittanceDgi(u);
-  const cuEmis = CU_POST_EMISSION.includes(u.statut) && (u.statut === "CERTIFICAT_EMIS" || !!u.numeroCertificatUtilisation);
+  // Circuit « Trésor » : la quittance DGI est saisie par la DGTCP, la DGI n'intervient plus.
+  const canDGIQuittance = role === (circuitTresor ? "DGTCP" : "DGI") && peutDeposerQuittanceDgi(u);
+  // Circuit « Trésor » : le numéro réservé par la DGTCP avant la transmission ne vaut pas émission.
+  const cuEmis = CU_POST_EMISSION.includes(u.statut) && (u.statut === "CERTIFICAT_EMIS" || (!circuitTresor && !!u.numeroCertificatUtilisation));
   const canDGTCPVerifyTVA = role === "DGTCP" && isTVA && u.statut === "DEMANDEE";
   const canDGTCPValideTVA = role === "DGTCP" && isTVA && u.statut === "EN_VERIFICATION";
   const canDGTCPApurer = role === "DGTCP" && isTVA && u.statut === "QUITTANCE_DGI_ENREGISTREE";
   const myHasVisa = decisions.some(d => d.role === role && d.decision === "VISA");
   // Dossier débité : plus de rejet temporaire ni définitif (409 serveur).
-  const canRejetTemp = peutEtreRejete(u) && !myHasVisa && (role === "DGD" || role === "DGTCP") && ["DEMANDEE", "EN_VERIFICATION", "EN_CONTROLE_DGD", "VISE", "VALIDEE", "A_RECONTROLER"].includes(u.statut);
-  const canReject = peutEtreRejete(u) && ((role === "DGD" && isDouane && ["DEMANDEE", "EN_VERIFICATION", "A_RECONTROLER"].includes(u.statut)) ||
+  const canRejetTemp = peutEtreRejete(u) && !myHasVisa && (role === "DGTCP" || (role === "DGD" && !circuitTresor)) && ["DEMANDEE", "EN_VERIFICATION", "EN_CONTROLE_DGD", "VISE", "VALIDEE", "A_RECONTROLER"].includes(u.statut);
+  const canReject = peutEtreRejete(u) && ((!circuitTresor && role === "DGD" && isDouane && ["DEMANDEE", "EN_VERIFICATION", "A_RECONTROLER"].includes(u.statut)) ||
     (role === "DGTCP" && isTVA && ["DEMANDEE", "EN_VERIFICATION", "VALIDEE"].includes(u.statut)) ||
+    (circuitTresor && role === "DGTCP" && isDouane && ["DEMANDEE", "EN_VERIFICATION", "A_RECONTROLER", "EN_CORRECTION_DGD"].includes(u.statut)) ||
     (role === "DGTCP" && isDouane && ["VISE", "EN_CONTROLE_DGD", "CHEQUE_SAISI", "TRANSMISE_AU_PRESIDENT", "ENVOYEE_AU_TRESOR", "QUITTANCES_ENREGISTREES"].includes(u.statut)));
-  const canDGDReVerify = role === "DGD" && isDouane && u.statut === "A_RECONTROLER";
+  const canDGDReVerify = !circuitTresor && role === "DGD" && isDouane && u.statut === "A_RECONTROLER";
   const canDGTCPReVerifyTVA = role === "DGTCP" && isTVA && u.statut === "A_RECONTROLER";
 
   const openRejets = decisions.filter(d => d.decision === "REJET_TEMP" && d.rejetTempStatus === "OUVERT");
@@ -573,7 +638,8 @@ const UtilisationDetail = () => {
   const shownDecisionsCount = openRejets.length + resolvedRejets.length + visaDecisions.length + rejetDecisions.length;
   // Documents listés = versions actives seulement ; le compteur de la carte compte exactement cette liste.
   const visibleDocs = (() => {
-    const allowedTvaTypes = isTVA ? new Set<string>(tvaDocTypes) : null;
+    // La pièce « à signer » préparée par le Trésor n'est servie qu'aux directions : la garder visible.
+    const allowedTvaTypes = isTVA ? new Set<string>([...tvaDocTypes, "CERTIFICAT_UTILISATION_A_SIGNER"]) : null;
     const maxVersion = new Map<string, number>();
     for (const d of docs) {
       if (d.actif === false || !d.type) continue;
@@ -619,7 +685,7 @@ const UtilisationDetail = () => {
             )}
           </div>
           <Badge className={`text-sm px-3 py-1 ${STATUT_COLORS[u.statut]}`}>
-            {tUtilisationStatutContextualise(u.statut)}
+            {tUtilisationStatutContextualise(u.statut, { circuitTresor: u.circuitTresor })}
           </Badge>
         </div>
 
@@ -638,6 +704,23 @@ const UtilisationDetail = () => {
         })()}
 
 
+
+        {circuitTresor && u.statut === "EN_CORRECTION_DGD" && u.motifCorrectionDgd && !isDeposantUtilisation(role) && (
+          <div className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm flex items-start gap-3 text-orange-900">
+            <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">{t("utilisations:circuit_tresor.motif_correction_titre")}</p>
+              <p className="mt-0.5 whitespace-pre-wrap">{u.motifCorrectionDgd}</p>
+            </div>
+          </div>
+        )}
+
+        {informeSeulement && (
+          <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm flex items-start gap-3 text-blue-900">
+            <Info className="h-5 w-5 shrink-0 mt-0.5" />
+            <p>{t("utilisations:circuit_tresor.informe_seulement")}</p>
+          </div>
+        )}
 
         {peutVoirRecu(role, u.statut) && <RecuDepotCard documents={docs} modele={recuUtilisation(u, { regenerated: true })} />}
 
@@ -1180,7 +1263,7 @@ const UtilisationDetail = () => {
         )}
 
         {/* Actions */}
-        {(canDGDVerify || canDGDAnnoterEtViser || canDGTCPLiquider || canDGTCPVerifyTVA || canDGTCPValideTVA || canDGTCPApurer || canRejetTemp || canReject || canDGDReVerify || canDGTCPReVerifyTVA || canEntrepriseCheque || canDGTCPTransmettre || canEntrepriseCorriger || canDGTCPEnvoyerTresor || canDGTCPQuittances || !!clotureMode || canDGIQuittance) && (
+        {(canDGDVerify || canDGDAnnoterEtViser || canDGDCorriger || canDGTCPPrendreEnChargeDouane || canDGTCPDemanderCorrection || canDGTCPValiderLiquidation || canDGTCPLiquider || canDGTCPVerifyTVA || canDGTCPValideTVA || canDGTCPApurer || canRejetTemp || canReject || canDGDReVerify || canDGTCPReVerifyTVA || canEntrepriseCheque || canDGTCPTransmettre || canEntrepriseCorriger || canDGTCPEnvoyerTresor || canDGTCPQuittances || !!clotureMode || canDGIQuittance) && (
           <Card>
             <CardHeader><CardTitle className="text-base">{t("utilisations:detail.actions_section")}</CardTitle></CardHeader>
             <CardContent>
@@ -1196,8 +1279,34 @@ const UtilisationDetail = () => {
                       if (pref) init[l.id] = pref;
                     });
                     setLiqDecisions(init);
+                    setLiqMode("visa");
                     setShowLiq(true);
                   }}><Landmark className="h-4 w-4 me-2" /> {t("utilisations:actions.annoter_viser")}</Button>
+                )}
+                {canDGDCorriger && (
+                  <Button className="bg-orange-600 hover:bg-orange-700" onClick={() => {
+                    const init: Record<number, AffectationTaxe> = {};
+                    (u.lignes || []).forEach(l => {
+                      // Pré-remplissage : affectation en place (correction précédente), sinon proposition entreprise.
+                      const pref = l.affectation ?? l.affectationEntreprise;
+                      if (pref) init[l.id] = pref;
+                    });
+                    setLiqDecisions(init);
+                    setLiqBulletinFile(null);
+                    setLiqMode("correction");
+                    setShowLiq(true);
+                  }}><Landmark className="h-4 w-4 me-2" /> {t("utilisations:circuit_tresor.corriger_bulletin")}</Button>
+                )}
+                {canDGTCPPrendreEnChargeDouane && <Button onClick={() => handleStatut("EN_VERIFICATION")} disabled={actionLoading}>{actionLoading && <Loader2 className="h-4 w-4 animate-spin me-2" />} {t("utilisations:actions.prendre_en_charge")}</Button>}
+                {canDGTCPValiderLiquidation && (
+                  <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setConfirmGeste("VALIDER_LIQUIDATION_TRESOR")} disabled={actionLoading}>
+                    <ShieldCheck className="h-4 w-4 me-2" /> {t("utilisations:circuit_tresor.valider_liquidation")}
+                  </Button>
+                )}
+                {canDGTCPDemanderCorrection && (
+                  <Button variant="outline" className="text-orange-700 border-orange-300" onClick={() => { setMotifCorrection(""); setShowDemandeCorrection(true); }}>
+                    <Ship className="h-4 w-4 me-2" /> {t("utilisations:circuit_tresor.demander_correction")}
+                  </Button>
                 )}
                 {canEntrepriseCheque && (
                   <Button className="bg-indigo-600 hover:bg-indigo-700" onClick={() => {
@@ -1218,7 +1327,7 @@ const UtilisationDetail = () => {
                 {canDGTCPTransmettre && (
                   <Button onClick={handleTransmettrePresident} disabled={transmissionLoading}>
                     {transmissionLoading && <Loader2 className="h-4 w-4 animate-spin me-2" />}
-                    <Send className="h-4 w-4 me-2" /> {t("utilisations:transmission_president.button")}
+                    <Send className="h-4 w-4 me-2" /> {circuitTresor ? t("utilisations:circuit_tresor.generer_transmettre") : t("utilisations:transmission_president.button")}
                   </Button>
                 )}
                 {canDGTCPEnvoyerTresor && (
@@ -1285,6 +1394,9 @@ const UtilisationDetail = () => {
                   />
                 </p>
               )}
+              {canDGTCPValiderLiquidation && (
+                <p className="text-xs text-muted-foreground mt-3">{t("utilisations:circuit_tresor.aide_instruction")}</p>
+              )}
               {role === "DGD" && isDouane && (u.lignes?.length || 0) === 0 && (
                 <p className="text-xs text-amber-700 mt-3">{t("utilisations:detail.actions_no_lines_hint")}</p>
               )}
@@ -1299,15 +1411,15 @@ const UtilisationDetail = () => {
           entity="UTILISATION"
           entityId={u.id}
           fields={[
-            { key: "montant", label: "Montant", type: "number", value: u.montant ?? "" },
+            { key: "montant", label: t("common:admin_correction.champs.montant"), type: "number", value: u.montant ?? "" },
             ...(u.type === "DOUANIER"
               ? [
                   {
-                    key: "numerosDeclaration", label: "N° de déclaration", type: "list" as const, value: joinNumeros(numerosDeclaration(u)),
+                    key: "numerosDeclaration", label: t("common:admin_correction.champs.numeros_declaration"), type: "list" as const, value: joinNumeros(numerosDeclaration(u)),
                     hint: t("utilisations:numeros.admin_hint"),
                   },
-                  { key: "numeroBulletin", label: "N° de bulletin", type: "text" as const, value: u.numeroBulletin ?? "" },
-                  { key: "dateDeclaration", label: "Date de déclaration", type: "date" as const, value: u.dateDeclaration ?? "" },
+                  { key: "numeroBulletin", label: t("common:admin_correction.champs.numero_bulletin"), type: "text" as const, value: u.numeroBulletin ?? "" },
+                  { key: "dateDeclaration", label: t("common:admin_correction.champs.date_declaration"), type: "date" as const, value: u.dateDeclaration ?? "" },
                 ]
               : []),
           ]}
@@ -1337,8 +1449,13 @@ const UtilisationDetail = () => {
       {/* Liquidation Dialog — visa DGD */}
       <Dialog open={showLiq} onOpenChange={setShowLiq}>
         <DialogContent className="sm:max-w-5xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{t("utilisations:visa_dgd.title", { ref: displayRef(u) })}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{liqMode === "correction" ? t("utilisations:circuit_tresor.correction_titre", { ref: displayRef(u) }) : t("utilisations:visa_dgd.title", { ref: displayRef(u) })}</DialogTitle></DialogHeader>
           <div className="space-y-4">
+            {liqMode === "correction" && u.motifCorrectionDgd && (
+              <p className="text-sm rounded border border-orange-200 bg-orange-50 px-3 py-2 text-orange-900">
+                <strong>{t("utilisations:circuit_tresor.motif_correction_titre")}</strong> {u.motifCorrectionDgd}
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">
               {t("utilisations:visa_dgd.intro_prefix")}<strong>{t("utilisations:visa_dgd.intro_affectation")}</strong>{t("utilisations:visa_dgd.intro_middle")}
               <Badge variant="outline" className="mx-1">{t("utilisations:bulletin.affectation_au_ci")}</Badge>
@@ -1419,14 +1536,14 @@ const UtilisationDetail = () => {
             )}
             {u.lignes && u.lignes.length > 0 && (
               <div className="space-y-2">
-                <Label className="text-sm">{t("utilisations:visa_dgd.upload.label")}{bulletinAnnoteDepose ? ` — ${t("utilisations:visa_dgd.upload.optional_reannotation")}` : " *"}</Label>
+                <Label className="text-sm">{t("utilisations:visa_dgd.upload.label")}{bulletinAnnoteDepose && liqMode === "visa" ? ` — ${t("utilisations:visa_dgd.upload.optional_reannotation")}` : " *"}</Label>
                 <Input
                   type="file"
                   accept=".pdf,.png,.jpg,.jpeg"
                   onChange={(e) => setLiqBulletinFile(e.target.files?.[0] || null)}
                 />
                 {liqBulletinFile && <p className="text-xs text-muted-foreground">{t("utilisations:visa_dgd.upload.file_prefix", { name: liqBulletinFile.name })}</p>}
-                {!bulletinAnnoteDepose && !liqBulletinFile && <p className="text-xs text-destructive">{t("utilisations:visa_dgd.upload.required")}</p>}
+                {(!bulletinAnnoteDepose || liqMode === "correction") && !liqBulletinFile && <p className="text-xs text-destructive">{liqMode === "correction" ? t("utilisations:circuit_tresor.bulletin_requis") : t("utilisations:visa_dgd.upload.required")}</p>}
               </div>
             )}
             {u.lignes && u.lignes.length > 0 && (() => {
@@ -1486,14 +1603,16 @@ const UtilisationDetail = () => {
             })()}
             <DialogFooter>
               <div className="flex flex-col items-start gap-2 w-full">
-                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 w-full">
-                  <AlertTriangle className="h-3.5 w-3.5 inline me-1" />
-                  Attention : le visa est une action irréversible.
-                </p>
+                {liqMode === "visa" && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 w-full">
+                    <AlertTriangle className="h-3.5 w-3.5 inline me-1" />
+                    Attention : le visa est une action irréversible.
+                  </p>
+                )}
                 <div className="flex gap-2 justify-end w-full">
                   <Button variant="outline" onClick={() => setShowLiq(false)}>{t("utilisations:visa_dgd.cancel")}</Button>
-                  <Button className="bg-emerald-600 hover:bg-emerald-700" disabled={liqLoading || !u.lignes || u.lignes.length === 0 || u.lignes.some(l => (Number(l.valeur) || 0) > 0 && !liqDecisions[l.id]) || (!bulletinAnnoteDepose && !liqBulletinFile)} onClick={handleVisaDgd}>
-                    {liqLoading && <Loader2 className="h-4 w-4 animate-spin me-2" />} {t("utilisations:visa_dgd.confirm")}
+                  <Button className="bg-emerald-600 hover:bg-emerald-700" disabled={liqLoading || !u.lignes || u.lignes.length === 0 || u.lignes.some(l => (Number(l.valeur) || 0) > 0 && !liqDecisions[l.id]) || ((liqMode === "correction" || !bulletinAnnoteDepose) && !liqBulletinFile)} onClick={handleVisaDgd}>
+                    {liqLoading && <Loader2 className="h-4 w-4 animate-spin me-2" />} {liqMode === "correction" ? t("utilisations:circuit_tresor.renvoyer_tresor") : t("utilisations:visa_dgd.confirm")}
                   </Button>
                 </div>
               </div>
@@ -1535,7 +1654,36 @@ const UtilisationDetail = () => {
 
       {/* Confirmations avec montant — validation TVA et liquidation douane (DGTCP) */}
       <ConfirmAmountDialog
-        open={confirmGeste !== null}
+        open={confirmGeste === "VALIDER_LIQUIDATION_TRESOR"}
+        onOpenChange={(o) => { if (!o) setConfirmGeste(null); }}
+        title={t("utilisations:circuit_tresor.confirm_validation_titre", { ref: displayRef(u) })}
+        description={t("utilisations:circuit_tresor.confirm_validation_texte")}
+        amountLabel={t("utilisations:circuit_tresor.confirm_validation_montant")}
+        amount={fmtAmt((u.lignes || []).filter(l => (l.affectation ?? l.affectationEntreprise) === "AU_CI").reduce((s, l) => s + (Number(l.valeur) || 0), 0))}
+        cancelLabel={t("utilisations:cloture_dialog.cancel")}
+        confirmLabel={t("utilisations:circuit_tresor.valider_liquidation")}
+        loading={actionLoading}
+        onConfirm={handleValiderLiquidationTresor}
+      />
+      <Dialog open={showDemandeCorrection} onOpenChange={(o) => { if (!correctionLoading) setShowDemandeCorrection(o); }}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{t("utilisations:circuit_tresor.demander_correction")}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{t("utilisations:circuit_tresor.demande_correction_aide")}</p>
+          <div className="space-y-1">
+            <Label>{t("utilisations:circuit_tresor.motif")} *</Label>
+            <Textarea value={motifCorrection} onChange={(e) => setMotifCorrection(e.target.value)} rows={4} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDemandeCorrection(false)} disabled={correctionLoading}>{t("common:actions.cancel")}</Button>
+            <Button onClick={handleDemanderCorrection} disabled={!motifCorrection.trim() || correctionLoading}>
+              {correctionLoading && <Loader2 className="h-4 w-4 animate-spin me-2" />}
+              {t("utilisations:circuit_tresor.envoyer_demande")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <ConfirmAmountDialog
+        open={confirmGeste === "VALIDER_TVA" || confirmGeste === "LIQUIDER_DOUANE"}
         onOpenChange={(o) => { if (!o) setConfirmGeste(null); }}
         title={confirmGeste === "LIQUIDER_DOUANE"
           ? t("utilisations:confirm_geste.liquider_title", { ref: displayRef(u) })
