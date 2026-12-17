@@ -2,10 +2,11 @@ import jsPDF from "jspdf";
 import { PDF_FONT, applyOfficialFont } from "@/lib/pdfFonts";
 import { drawOfficialHeader } from "@/lib/pdfOfficialHeader";
 import { drawVerificationQr } from "@/lib/verificationQr";
-import { resolveApposition, type PdfOutputOptions } from "@/lib/signatures";
+import { resolveApposition } from "@/lib/signatures";
 import type { UtilisationCreditDto, CertificatCreditDto } from "@/lib/api";
 import { numberToFrenchWords } from "@/lib/pdfText";
-import { chargerContexte } from "@/lib/liquidationPdf";
+import { chargerContexte, type UtilisationPdfOptions } from "@/lib/liquidationPdf";
+import { ecrireModele, filigraneApercu, texteAjuste, textesPour } from "@/lib/documentTextes";
 import { joinNumeros, numerosFacture } from "@/lib/utilisationNumeros";
 import { mentionModificationPresident } from "@/lib/utilisationCircuit";
 
@@ -71,20 +72,20 @@ function field(doc: jsPDF, x: number, y: number, label: string, value: string, x
   doc.setFont(PDF_FONT, "normal");
 }
 
-export async function generateUtilisationTvaPdf(u: UtilisationCreditDto, cert: CertificatCreditDto | null, opts: PdfOutputOptions = {}): Promise<Blob> {
+export async function generateUtilisationTvaPdf(u: UtilisationCreditDto, cert: CertificatCreditDto | null, opts: UtilisationPdfOptions = {}): Promise<Blob> {
   // Entreprise et marché du crédit : NIF, adresse, n° et date du marché, délai (vides jusqu'ici).
-  const { ent, marche } = await chargerContexte(cert);
+  const [{ ent, marche }, tx] = await Promise.all([opts.contexte ?? chargerContexte(cert), textesPour(opts)]);
   const doc = await applyOfficialFont(new jsPDF({ unit: "pt", format: "a4" }));
   const W = doc.internal.pageSize.getWidth();
   const M = 40;
   const R = W - M;
   // ===== En-tête institutionnel (identique au certificat) =====
-  let y = drawOfficialHeader(doc, "pt") + 14;
+  let y = drawOfficialHeader(doc, "pt", tx) + 14;
 
   doc.setFont(PDF_FONT, "bold").setFontSize(12);
-  doc.text("MARCHES PUBLICS A FINANCEMENT EXTERIEUR", W / 2, y, { align: "center" });
+  texteAjuste(doc, tx.texte("utilisation_tva.surtitre"), W / 2, y, R - M, { align: "center" });
   y += 15;
-  doc.text("UTILISATION DU CREDIT D'IMPOTS", W / 2, y, { align: "center" });
+  texteAjuste(doc, tx.texte("utilisation_tva.titre"), W / 2, y, R - M, { align: "center" });
   y += 22;
   const annee = new Date(u.dateCertificatUtilisation || u.dateDemande || u.dateCreation || Date.now()).getFullYear();
   // Tant que le n° de certificat n'est pas attribué : la référence de la demande (DU-…), jamais l'id.
@@ -129,11 +130,18 @@ export async function generateUtilisationTvaPdf(u: UtilisationCreditDto, cert: C
     y += 11 * mentionLines.length + 4;
     doc.setFont(PDF_FONT, "normal").setFontSize(9);
   }
-  field(doc, M + 6, y, "Veuillez déduire du crédit d'impôts N°", u.certificatReference || cert?.reference || "", M + 330);
-  doc.setFontSize(9).text("ouvert à mon profit", R - 6, y, { align: "right" }); y += 16;
-  field(doc, M + 6, y, "Dans le cadre du marché public N°", marche?.numeroMarche || cert?.marcheNumero || cert?.marcheIntitule || "", M + 330);
-  field(doc, M + 340, y, "du", dt(marche?.dateSignature), R - 40);
-  doc.text("relatif", R - 6, y, { align: "right" }); y += 16;
+  // Phrase réécrite par la Commission ; valeurs en gras soulignées en pointillé, comme les champs du formulaire.
+  const varsCredit = {
+    credit: u.certificatReference || cert?.reference || "",
+    date_credit: dt(cert?.dateMiseEnPlace || cert?.dateEmission),
+    marche: marche?.numeroMarche || cert?.marcheNumero || cert?.marcheIntitule || "",
+    date_marche: dt(marche?.dateSignature),
+    entreprise: u.entrepriseNom || cert?.entrepriseRaisonSociale || cert?.entrepriseNom || "",
+    montant: `${fmt(montant)} MRU`,
+  };
+  const formulaire = { x: M + 6, largeur: R - M - 12, interligne: 16, valeursEnGras: true, pointilles: true, blanc: 90 };
+  doc.setFont(PDF_FONT, "normal").setFontSize(9);
+  y = ecrireModele(doc, tx.texte("utilisation_tva.demande_deduction"), varsCredit, { ...formulaire, y });
   const words = toWords(Math.round(montant));
   field(doc, M + 6, y, "A la somme de", `${words} Ouguiya (MRU)`, R - 6); y += 18;
   field(doc, M + 6, y, "Au profit de :", "DGTCP — Trésor public", R - 6); y += 16;
@@ -142,7 +150,7 @@ export async function generateUtilisationTvaPdf(u: UtilisationCreditDto, cert: C
   field(doc, M + 40, y, "A", "NOUAKCHOTT", M + 240);
   field(doc, M + 250, y, "Le", dt(u.dateCertificatUtilisation || u.dateDemande || u.dateCreation), R - 40); y += 16;
   doc.setFont(PDF_FONT, "bold").setFontSize(9);
-  doc.text("Signature et cachet de l'entreprise", W / 2, y, { align: "center" }); y += 16;
+  texteAjuste(doc, tx.texte("utilisation_tva.mention_signature"), W / 2, y, R - M, { align: "center" }); y += 16;
   field(doc, M + 6, y, "Délai d'exécution :", marche?.dureeExecution || "", R - 6, true); y += 10;
   doc.line(M, y, R, y);
 
@@ -176,25 +184,26 @@ export async function generateUtilisationTvaPdf(u: UtilisationCreditDto, cert: C
   doc.setFont(PDF_FONT, "bold").setFontSize(12);
   doc.text("III - Validité du Crédit d'Impôts", M + 6, y); y += 16;
   doc.setFont(PDF_FONT, "normal").setFontSize(9);
-  doc.text("Le président de Commission fiscale auprès du Ministre des Finances certifie que l'entreprise dispose d'un crédit", M + 6, y); y += 12;
-  doc.text("d'impôt", M + 6, y); y += 14;
-  field(doc, M + 6, y, "N°", u.certificatReference || cert?.reference || "", M + 220);
-  field(doc, M + 230, y, "du", dt(cert?.dateMiseEnPlace || cert?.dateEmission), R - 40);
-  doc.text("dont", R - 6, y, { align: "right" }); y += 16;
-  doc.text("le solde permet l'imputation du montant sollicité", M + 6, y);
+  y = ecrireModele(doc, tx.texte("utilisation_tva.validite"), varsCredit, { ...formulaire, interligne: 14, y });
   if (u.soldeTVAApres != null) {
     doc.setFont(PDF_FONT, "bold");
     doc.text(`Solde crédit intérieur restant : ${fmt(u.soldeTVAApres)} MRU`, R - 6, y, { align: "right" });
     doc.setFont(PDF_FONT, "normal");
   }
   y += 24;
-  field(doc, W / 2 - 60, y, "A NOUAKCHOTT, LE", dt(u.dateCertificatUtilisation || new Date().toISOString()), W / 2 + 140); y += 14;
+  ecrireModele(doc, tx.texte("utilisation_tva.lieu_date"),
+    { date: dt(u.dateCertificatUtilisation || new Date().toISOString()) },
+    { ...formulaire, x: W / 2 - 60, largeur: R - (W / 2 - 60), y });
+  y += 14;
   doc.setFont(PDF_FONT, "bold");
-  doc.text("Le Président de la Commission Fiscale", W / 2 + 40, y, { align: "center" }); y += 11;
-  doc.text("auprès du Ministre des Finances", W / 2 + 40, y, { align: "center" }); y += 11;
-  doc.text("NOM et SIGNATURE", W / 2 + 40, y, { align: "center" });
+  const signataire = tx.lignes("utilisation_tva.signataire");
+  signataire.forEach((ligne, i) => {
+    texteAjuste(doc, ligne, W / 2 + 40, y, 2 * (R - W / 2 - 40), { align: "center" });
+    if (i < signataire.length - 1) y += 11;
+  });
 
-  const { sig, cachet } = await resolveApposition(opts.apposition);
+  // Jamais de signature ni de cachet dans un aperçu.
+  const { sig, cachet } = opts.apercu ? { sig: null, cachet: null } : await resolveApposition(opts.apposition);
   if (cachet) {
     try { doc.addImage(cachet, "PNG", W / 2 - 75, y + 2, 56, 56); } catch { /* ignore */ }
   }
@@ -206,13 +215,14 @@ export async function generateUtilisationTvaPdf(u: UtilisationCreditDto, cert: C
   doc.setLineWidth(0.6).rect(M, boxTop, R - M, y - boxTop);
 
   // QR de vérification en bas à droite (uniquement si le certificat est émis)
-  if (u.numeroCertificatUtilisation) {
+  if (u.numeroCertificatUtilisation && !opts.apercu) {
     const H = doc.internal.pageSize.getHeight();
     const q = 71; // ~25 mm
     if (y + q + 30 > H - 20) doc.addPage();
     await drawVerificationQr(doc, u.numeroCertificatUtilisation, R - q, H - q - 40, q, 7);
   }
 
+  if (opts.apercu) filigraneApercu(doc);
   if (opts.save !== false) doc.save(`certificat-utilisation-tva-${u.certificatReference || u.certificatCreditId || ""}-${u.id}.pdf`);
   return doc.output("blob");
 }

@@ -23,6 +23,7 @@ const Utilisateurs = lazy(() => import("./pages/Utilisateurs"));
 const MonProfil = lazy(() => import("./pages/MonProfil"));
 const Signatures = lazy(() => import("./pages/Signatures"));
 const Parametres = lazy(() => import("./pages/Parametres"));
+const TextesDocuments = lazy(() => import("./pages/TextesDocuments"));
 const Roles = lazy(() => import("./pages/Roles"));
 const AuditLogs = lazy(() => import("./pages/AuditLogs"));
 const Simulation = lazy(() => import("./pages/Simulation"));
@@ -210,6 +211,7 @@ const App = () => (
             <Route path="/dashboard/utilisateurs" element={<ProtectedRoute adminOnly><Utilisateurs /></ProtectedRoute>} />
             <Route path="/dashboard/roles" element={<ProtectedRoute adminOnly><Roles /></ProtectedRoute>} />
             <Route path="/dashboard/parametres" element={<ProtectedRoute allowedRoles={["ADMIN_SI", "PRESIDENT"]}><Parametres /></ProtectedRoute>} />
+            <Route path="/dashboard/textes-documents" element={<ProtectedRoute allowedRoles={["ADMIN_SI", "PRESIDENT"]}><TextesDocuments /></ProtectedRoute>} />
             <Route path="/dashboard/signatures" element={<ProtectedRoute adminOnly><Signatures /></ProtectedRoute>} />
             <Route path="/dashboard/audit" element={<ProtectedRoute adminOnly><AuditLogs /></ProtectedRoute>} />
             <Route path="/dashboard/reporting" element={<ProtectedRoute><Reporting /></ProtectedRoute>} />

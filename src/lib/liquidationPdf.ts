@@ -9,6 +9,13 @@ import { entrepriseApi, marcheApi, type UtilisationCreditDto, type CertificatCre
 import { montantCiADeduire } from "@/lib/utilisationCloture";
 import { joinNumeros, numerosDeclaration } from "@/lib/utilisationNumeros";
 import { mentionModificationPresident } from "@/lib/utilisationCircuit";
+import { ecrireModele, filigraneApercu, texteAjuste, textesPour, type OptionsTextes } from "@/lib/documentTextes";
+
+/** Options des certificats d'utilisation : aperçu de l'écran d'édition des textes compris. */
+export interface UtilisationPdfOptions extends PdfOutputOptions, OptionsTextes {
+  /** Entreprise et marché déjà connus (aperçu) : pas de lecture au serveur. */
+  contexte?: { ent: EntrepriseDto | null; marche: MarcheDto | null };
+}
 
 const fmt = (v: unknown) => pdfFmtNombre(v, 2) || "—";
 const dt = (v?: string) => (v ? new Date(v).toLocaleDateString("fr-FR") : "—");
@@ -44,8 +51,8 @@ export async function chargerContexte(cert: CertificatCreditDto | null): Promise
   return { ent, marche };
 }
 
-export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: CertificatCreditDto | null, opts: PdfOutputOptions = {}): Promise<Blob> {
-  const { ent, marche } = await chargerContexte(cert);
+export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: CertificatCreditDto | null, opts: UtilisationPdfOptions = {}): Promise<Blob> {
+  const [{ ent, marche }, tx] = await Promise.all([opts.contexte ?? chargerContexte(cert), textesPour(opts)]);
   const numeroMarche = marche?.numeroMarche || cert?.marcheNumero || "";
   const dateCredit = cert?.dateMiseEnPlace || cert?.dateEmission;
   const doc = await applyOfficialFont(new jsPDF({ unit: "pt", format: "a4" }));
@@ -54,27 +61,25 @@ export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: Cert
   let y = 36;
 
   // ====== EN-TÊTE institutionnel (identique au certificat) ======
-  y = drawOfficialHeader(doc, "pt");
+  y = drawOfficialHeader(doc, "pt", tx);
   doc.setDrawColor(0).setLineWidth(0.6);
   doc.line(M, y, W - M, y);
   y += 16;
 
   doc.setFont(PDF_FONT, "bold");
   doc.setFontSize(12);
-  doc.text("MARCHES PUBLICS A FINANCEMENT EXTERIEUR", W / 2, y, { align: "center" });
   // souligné
-  const t1W = doc.getTextWidth("MARCHES PUBLICS A FINANCEMENT EXTERIEUR");
+  const t1W = texteAjuste(doc, tx.texte("utilisation_douane.surtitre"), W / 2, y, W - 2 * M, { align: "center" });
   doc.setLineWidth(0.4);
   doc.line(W / 2 - t1W / 2, y + 2, W / 2 + t1W / 2, y + 2);
   y += 16;
   doc.setFontSize(12);
-  doc.text("UTILISATION DU CRÉDIT D'IMPOT", W / 2, y, { align: "center" });
-  const t2W = doc.getTextWidth("UTILISATION DU CRÉDIT D'IMPOT");
+  const t2W = texteAjuste(doc, tx.texte("utilisation_douane.titre"), W / 2, y, W - 2 * M - 120, { align: "center" });
   doc.line(W / 2 - t2W / 2, y + 2, W / 2 + t2W / 2, y + 2);
 
   // Référence EFI2 / N°
   doc.setFont(PDF_FONT, "italic").setFontSize(10);
-  doc.text("EFI2", W - M, y - 14, { align: "right" });
+  doc.text(tx.texte("utilisation_douane.code_formulaire"), W - M, y - 14, { align: "right" });
   doc.setFont(PDF_FONT, "bold").setFontSize(10);
   // Tant que le n° de certificat n'est pas attribué : la référence de la demande (DU-…), jamais l'id.
   doc.text(`N° ${u.numeroCertificatUtilisation || u.reference || "—"}`, W - M, y + 4, { align: "right" });
@@ -111,37 +116,24 @@ export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: Cert
   labelDottedValue(doc, M, y, "Montant :", `${fmt(montantTotal)} MRU`, 280);
   y += 20;
 
-  // Bloc déduction
-  doc.setFontSize(9).setFont(PDF_FONT, "normal");
-  const phraseY = y;
-  doc.text("Veuillez déduire du crédit d'impots N° :", M, phraseY);
-  let cx = M + doc.getTextWidth("Veuillez déduire du crédit d'impots N° :") + 4;
-  drawDottedLine(doc, cx, phraseY + 1, cx + 80);
-  doc.text(u.certificatReference || "", cx + 2, phraseY - 1);
-  cx += 88;
-  doc.text("du", cx, phraseY); cx += doc.getTextWidth("du") + 4;
-  drawDottedLine(doc, cx, phraseY + 1, cx + 80);
+  // Bloc déduction : phrase réécrite par la Commission, valeurs soulignées en pointillé.
   // Date du crédit (sa mise en place), et non celle de la demande d'utilisation.
-  doc.text(dt(dateCredit), cx + 2, phraseY - 1);
-  cx += 88;
-  doc.text("ouvert à mon profit dans le cadre", cx, phraseY);
-  y += 13;
-  doc.text("du Marché Public N° :", M, y);
-  cx = M + doc.getTextWidth("du Marché Public N° :") + 4;
-  drawDottedLine(doc, cx, y + 1, cx + 200);
-  doc.text(numeroMarche, cx + 2, y - 1);
-  cx += 208;
-  doc.text("DU", cx, y); cx += doc.getTextWidth("DU") + 4;
-  drawDottedLine(doc, cx, y + 1, cx + 70);
-  if (marche?.dateSignature) doc.text(dt(marche.dateSignature), cx + 2, y - 1);
-  cx += 78;
-  doc.text("relatif au", cx, y);
-  y += 16;
+  doc.setFontSize(9).setFont(PDF_FONT, "normal");
+  const montantCi = montantCiADeduire(u, montantTotal);
+  const varsCredit = {
+    credit: u.certificatReference || "",
+    date_credit: dateCredit ? dt(dateCredit) : "",
+    marche: numeroMarche,
+    date_marche: marche?.dateSignature ? dt(marche.dateSignature) : "",
+    entreprise: u.entrepriseNom || "",
+    montant: `${fmt(montantCi)} MRU`,
+  };
+  y = ecrireModele(doc, tx.texte("utilisation_douane.demande_deduction"), varsCredit,
+    { x: M, y, largeur: W - 2 * M, interligne: 13, pointilles: true, blanc: 80 }) + 3;
 
   labelDottedValue(doc, M, y, "MAITRE D'OUVRAGE :", cert?.autoriteContractanteNom || "", 360); y += 14;
   labelDottedValue(doc, M, y, "MINISTÈRE DE TUTELLE :", cert?.autoriteContractanteMinistereTutelleNom || "", 360); y += 14;
   // Somme à déduire = montant CI (part prise en charge), en chiffres et en lettres, centimes compris.
-  const montantCi = montantCiADeduire(u, montantTotal);
   const entier = Math.floor(montantCi);
   const centimes = Math.round((montantCi - entier) * 100);
   const lettres = numberToFrenchWords(entier) + (centimes > 0 ? ` Ouguiya et ${numberToFrenchWords(centimes)} centimes` : "");
@@ -171,7 +163,7 @@ export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: Cert
   y += 18;
 
   doc.setFont(PDF_FONT, "italic").setFontSize(9);
-  doc.text("Signature et Cachet de l'Entreprise", M, y);
+  doc.text(tx.texte("utilisation_douane.mention_signature"), M, y);
   y += 18;
 
   // ====== III. VALIDITÉ DU CRÉDIT D'IMPOT ======
@@ -180,11 +172,9 @@ export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: Cert
   y += 14;
 
   doc.setFont(PDF_FONT, "normal").setFontSize(9);
-  const para =
-    `Le président de la Commission Fiscale auprès du Ministre des Finances Certifie que l'entreprise dispose du crédit d'impot N° ${u.certificatReference || "—"} du ${dt(dateCredit)} dont le solde permet l'imputation du montant sollicité.`;
-  const paraLines = doc.splitTextToSize(para, W - 2 * M);
-  doc.text(paraLines, M, y);
-  y += 11 * paraLines.length + 8;
+  y = ecrireModele(doc, tx.texte("utilisation_douane.validite"),
+    { ...varsCredit, credit: u.certificatReference || "—", date_credit: dt(dateCredit) },
+    { x: M, y, largeur: W - 2 * M, interligne: 11 }) + 8;
 
   // Soldes APRÈS le débit de cette utilisation (instantané), repli sur le solde courant du crédit.
   const soldeDouanier = Number(u.soldeCordonApres ?? cert?.soldeCordon ?? 0);
@@ -199,17 +189,21 @@ export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: Cert
 
   // ====== Signatures ======
   doc.setFont(PDF_FONT, "bold").setFontSize(10);
-  doc.text("VISA du trésor public", M, y);
+  doc.text(tx.texte("utilisation_douane.visa_tresor"), M, y);
   doc.text(`Date : ${dt(u.dateLiquidation || u.dateDemande || u.dateCreation)}`, W / 2, y, { align: "center" });
-  doc.text("Le Président de la Commission", W - M, y, { align: "right" });
-  y += 12;
-  doc.text("Fiscale", W - M, y, { align: "right" });
+  const signataire = tx.lignes("utilisation_douane.signataire");
+  signataire.forEach((ligne, i) => {
+    texteAjuste(doc, ligne, W - M, y, (W - 2 * M) / 3, { align: "right" });
+    if (i < signataire.length - 1) y += 12;
+  });
 
-  // Signatures serveur : DGTCP (visa du trésor) et Président. Absentes = espace vide.
-  const [sigDgtcp, pres] = await Promise.all([
-    getActiveSignatureDataUrl("DGTCP"),
-    resolveApposition(opts.apposition),
-  ]);
+  // Signatures serveur : DGTCP (visa du trésor) et Président. Absentes = espace vide. Jamais dans un aperçu.
+  const [sigDgtcp, pres] = opts.apercu
+    ? [null, { sig: null, cachet: null }]
+    : await Promise.all([
+      getActiveSignatureDataUrl("DGTCP"),
+      resolveApposition(opts.apposition),
+    ]);
   const sigPresident = pres.sig;
   const sigW = 110;
   const sigH = 44;
@@ -232,7 +226,7 @@ export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: Cert
   // ====== Détail bulletin sur page 2 (annexe) ======
   doc.addPage();
   doc.setFont(PDF_FONT, "bold").setFontSize(12);
-  doc.text("Annexe — Détail du bulletin de liquidation", W / 2, 50, { align: "center" });
+  texteAjuste(doc, tx.texte("utilisation_douane.titre_annexe"), W / 2, 50, W - 2 * M, { align: "center" });
   const lignes = u.lignes || [];
   autoTable(doc, {
     startY: 70,
@@ -258,12 +252,13 @@ export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: Cert
   });
 
   // QR de vérification en bas à droite de la page 1 (uniquement si le certificat est émis)
-  if (u.numeroCertificatUtilisation) {
+  if (u.numeroCertificatUtilisation && !opts.apercu) {
     doc.setPage(1);
     const H = doc.internal.pageSize.getHeight();
     const q = 71; // ~25 mm
     await drawVerificationQr(doc, u.numeroCertificatUtilisation, W - M - q, H - q - 40, q, 7);
   }
+  if (opts.apercu) filigraneApercu(doc);
   if (opts.save !== false) doc.save(`utilisation-credit-impot-${u.certificatReference || u.id}.pdf`);
   return doc.output("blob");
 }

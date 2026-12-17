@@ -21,6 +21,104 @@
     "empty": "Aucun paramètre.",
     "too_long": "{{max}} caractères maximum"
   },
+  "textes_documents": {
+    "title": "Textes des documents",
+    "subtitle": "Titres, phrases, mentions et signataires de la lettre d'adoption, du certificat de crédit d'impôt et des certificats d'utilisation. Les libellés des champs et la mise en page suivent les formulaires officiels et ne changent pas. Un texte modifié s'applique aux documents produits ensuite ; les documents déjà émis ne changent pas.",
+    "documents": {
+      "adoption": "Lettre d'adoption",
+      "certificat": "Certificat de crédit d'impôt",
+      "utilisation_douane": "Utilisation – crédit douanier",
+      "utilisation_tva": "Utilisation – crédit intérieur",
+      "entete": "En-tête commun"
+    },
+    "entete_note": "L'en-tête figure sur tous les documents : lettre d'adoption, certificats et reçus de dépôt.",
+    "libelles": {
+      "entete": {
+        "republique": "Pays",
+        "devise": "Devise nationale",
+        "ministere": "Ministère",
+        "commission": "Commission"
+      },
+      "adoption": {
+        "surtitre": "Surtitre",
+        "titre": "Titre du document",
+        "decision": "Texte de la décision",
+        "signataire": "Signataire",
+        "pied_de_page": "Pied de page"
+      },
+      "certificat": {
+        "surtitre": "Surtitre",
+        "titre": "Titre du document",
+        "introduction": "Phrase d'introduction des crédits",
+        "credit_douanier": "Ligne du crédit douanier",
+        "credit_interieur": "Ligne du crédit intérieur",
+        "credit_total": "Ligne du total",
+        "disponibilite": "Date de disponibilité",
+        "validite": "Date de validité",
+        "lieu_date": "Lieu et date de signature",
+        "signataire": "Signataire",
+        "mention_signature": "Mention sous la signature"
+      },
+      "utilisation_douane": {
+        "surtitre": "Surtitre",
+        "titre": "Titre du document",
+        "code_formulaire": "Code du formulaire",
+        "demande_deduction": "Demande de déduction",
+        "mention_signature": "Mention de signature de l'entreprise",
+        "validite": "Attestation de validité du crédit",
+        "visa_tresor": "Visa du Trésor",
+        "signataire": "Signataire",
+        "titre_annexe": "Titre de l'annexe"
+      },
+      "utilisation_tva": {
+        "surtitre": "Surtitre",
+        "titre": "Titre du document",
+        "demande_deduction": "Demande de déduction",
+        "mention_signature": "Mention de signature de l'entreprise",
+        "validite": "Attestation de validité du crédit",
+        "lieu_date": "Lieu et date de signature",
+        "signataire": "Signataire"
+      }
+    },
+    "variables": {
+      "reference": "Référence du dossier",
+      "date_depot": "Date de dépôt",
+      "entreprise": "Entreprise",
+      "marche": "Marché",
+      "convention": "Convention",
+      "autorite": "Autorité contractante",
+      "nature_credit": "Nature du crédit",
+      "credit_exterieur": "Crédit extérieur",
+      "credit_interieur": "Crédit intérieur",
+      "montant_total": "Montant total",
+      "date_disponibilite": "Date de disponibilité",
+      "date_validite": "Date de validité",
+      "date": "Date de signature",
+      "credit": "N° du crédit",
+      "date_credit": "Date du crédit",
+      "date_marche": "Date du marché",
+      "montant": "Montant"
+    },
+    "variables_label": "Insérer une valeur du dossier :",
+    "variables_inconnues": "Valeur inconnue à cet endroit, écrite telle quelle dans le document : {{liste}}",
+    "origine": "Texte d'origine",
+    "modifie": "Modifié le {{date}} par {{auteur}}",
+    "enregistrer": "Enregistrer",
+    "annuler": "Annuler",
+    "retablir": "Rétablir le texte d'origine",
+    "retablir_titre": "Rétablir le texte d'origine ?",
+    "retablir_description": "Le texte modifié est retiré ; les prochains documents reprendront le texte d'origine ci-dessous. Le journal d'audit garde le texte retiré.",
+    "enregistre": "Texte enregistré : il s'applique aux prochains documents",
+    "retabli": "Texte d'origine rétabli",
+    "erreur_chargement": "Impossible de charger les textes des documents",
+    "erreur_enregistrement": "Impossible d'enregistrer le texte",
+    "vide": "Le texte ne peut pas être vide : pour revenir au texte d'origine, utilisez « Rétablir ».",
+    "trop_long": "{{max}} caractères au plus",
+    "non_enregistres": "Modifications non enregistrées : {{count}}",
+    "apercu_titre": "Aperçu — {{document}}",
+    "apercu_note": "Dossier fictif, sans signature, cachet ni QR code. Les textes en cours de saisie y figurent avant d'être enregistrés.",
+    "apercu_erreur": "Aperçu impossible :"
+  },
   "secteurs": {
     "title": "Secteurs d'activité",
     "subtitle": "Référentiel utilisé pour classer les entreprises bénéficiaires.",

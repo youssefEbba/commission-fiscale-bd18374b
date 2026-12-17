@@ -53,6 +53,13 @@ export const certificatCreditApi = {
     formData.append("file", file);
     return apiFetch<CertificatCreditDto>(`/certificats-credit/${id}/transmission-president`, { method: "POST", rawBody: formData });
   },
+  /** Circuit « Trésor » : l'administrateur ouvre le crédit et transmet au Président à la place de la DGTCP. */
+  transmettrePresidentAdmin: (id: number, file: File, motif: string) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("motif", motif);
+    return apiFetch<CertificatCreditDto>(`/certificats-credit/${id}/transmission-president/admin`, { method: "POST", rawBody: formData });
+  },
   uploadDocument: (id: number, type: string, file: File, message?: string, modeApposition?: ModeApposition) => {
     const formData = new FormData();
     formData.append("codeDocument", type);

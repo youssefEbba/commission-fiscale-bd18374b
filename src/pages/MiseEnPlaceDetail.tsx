@@ -323,6 +323,13 @@ const MiseEnPlaceDetail = () => {
     } finally { setTransmitting(false); }
   };
 
+  /** Circuit « Trésor » : même certificat que la DGTCP, transmis par l'administrateur à sa place. */
+  const handleTransmettreAdmin = async (motif: string) => {
+    const blob = await generateCertificatToSignPdf(c, { entreprise, marche, convention, autorite }, { save: false });
+    const nom = `certificat-a-signer-${String(c.reference || c.numero || c.id).replace(/[^a-z0-9_-]/gi, "_")}.pdf`;
+    await certificatCreditApi.transmettrePresidentAdmin(c.id, new File([blob], nom, { type: "application/pdf" }), motif);
+  };
+
   const handleStatut = async (statut: CertificatStatut) => {
     if (!canManuallySetCertificatStatus(statut)) return;
     setActionLoading(true);
@@ -490,7 +497,11 @@ const MiseEnPlaceDetail = () => {
   const tabCanRejetTemp = isMyTab && isControlTab && isInControle && !tabHasVisa;
 
   const presidentValidated = r === "PRESIDENT" && ["OUVERT", "CLOTURE"].includes(c.statut);
-  const cardStyle = (tabHasVisa || presidentValidated)
+  // Circuit « Trésor » : la DGTCP ne vise pas ; son étape est faite dès la transmission au Président.
+  const tresorTransmisPour = (orgRole: string) => circuitTresor && orgRole === "DGTCP"
+    && ["EN_VALIDATION_PRESIDENT", "VALIDE_PRESIDENT", "EN_OUVERTURE_DGTCP", "OUVERT", "MODIFIE", "CLOTURE"].includes(c.statut);
+  const tresorTransmis = tresorTransmisPour(r);
+  const cardStyle = (tabHasVisa || presidentValidated || tresorTransmis)
     ? "border-green-300 bg-green-50"
     : tabAllResolved
     ? "border-emerald-300 bg-emerald-50"
@@ -661,7 +672,8 @@ const MiseEnPlaceDetail = () => {
                   <span>{t("mise_en_place:detail.actions_block.open_rejet_blocking")}</span>
                 </div>
               )}
-              {dgtcpMontantsRequired && !myHasVisa && (
+              {/* Circuit « Trésor » : pas de visa ; l'aide sous « Ouvrir le crédit et transmettre » suffit. */}
+              {!circuitTresor && dgtcpMontantsRequired && !myHasVisa && (
                 <div className="w-full flex items-center gap-2 p-2 rounded bg-amber-50 border border-amber-200 text-amber-800 text-sm mb-2">
                   <AlertTriangle className="h-4 w-4" />
                   <span>{t("mise_en_place:detail.actions_block.montants_required")}</span>
@@ -778,7 +790,7 @@ const MiseEnPlaceDetail = () => {
                 const orgOpenRejets = orgDecs.filter(d => d.decision === "REJET_TEMP" && d.rejetTempStatus !== "RESOLU");
                 const orgAllResolved = orgHasRejets && orgOpenRejets.length === 0;
                 const isActive = r === orgRole;
-                const orgValidated = orgRole === "PRESIDENT" && ["OUVERT", "CLOTURE"].includes(c.statut);
+                const orgValidated = (orgRole === "PRESIDENT" && ["OUVERT", "CLOTURE"].includes(c.statut)) || tresorTransmisPour(orgRole);
                 return (
                   <button key={orgRole} onClick={() => setActiveOrg(orgRole)}
                     className={`relative flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${
@@ -792,12 +804,13 @@ const MiseEnPlaceDetail = () => {
             </div>
             <div className={`rounded-lg border p-4 min-h-[120px] ${cardStyle}`}>
               <div className="text-center mb-3">
-                {tabHasVisa || presidentValidated ? <CheckCircle className="h-6 w-6 text-green-600 mx-auto mb-1" /> : tabAllResolved ? <CheckCircle className="h-6 w-6 text-emerald-600 mx-auto mb-1" /> : tabHasRejets ? <XCircle className="h-6 w-6 text-red-600 mx-auto mb-1" /> : <div className="h-6 w-6 rounded-full border-2 border-muted-foreground/30 mx-auto mb-1" />}
+                {tabHasVisa || presidentValidated || tresorTransmis ? <CheckCircle className="h-6 w-6 text-green-600 mx-auto mb-1" /> : tabAllResolved ? <CheckCircle className="h-6 w-6 text-emerald-600 mx-auto mb-1" /> : tabHasRejets ? <XCircle className="h-6 w-6 text-red-600 mx-auto mb-1" /> : <div className="h-6 w-6 rounded-full border-2 border-muted-foreground/30 mx-auto mb-1" />}
                 <p className="font-semibold text-sm">{t(`mise_en_place:detail.orgs.labels.${r}`)}</p>
                 {tabHasVisa && <p className="text-green-700 font-medium text-xs mt-0.5">{t("mise_en_place:detail.orgs.visa_apposed_locked")}</p>}
                 {tabAllResolved && !tabHasVisa && <p className="text-emerald-700 font-medium text-xs mt-0.5">{t("mise_en_place:detail.orgs.all_resolved_can_visa")}</p>}
                 {presidentValidated && !tabHasVisa && !tabHasRejets && <p className="text-green-700 font-medium text-xs mt-0.5">{t("mise_en_place:detail.orgs.president_validated")}</p>}
-                {!presidentValidated && !tabHasVisa && !tabHasRejets && <p className="text-muted-foreground text-xs mt-0.5">{t("mise_en_place:detail.orgs.waiting")}</p>}
+                {tresorTransmis && !tabHasVisa && <p className="text-green-700 font-medium text-xs mt-0.5">{t("mise_en_place:detail.orgs.tresor_transmis")}</p>}
+                {!presidentValidated && !tresorTransmis && !tabHasVisa && !tabHasRejets && <p className="text-muted-foreground text-xs mt-0.5">{t("mise_en_place:detail.orgs.waiting")}</p>}
                 {tabHasVisa && (() => {
                   const vd = roleDecs.find(d => d.decision === "VISA");
                   if (!vd) return null;
@@ -1289,7 +1302,19 @@ const MiseEnPlaceDetail = () => {
 
       {/* Visas & ouverture administrateur (ADMIN_SI) */}
       <div className="mt-6 space-y-4">
-        <CertificatAdminVisasCard certificatId={c.id} statut={c.statut} onSuccess={fetchData} refreshKey={adminRefreshKey} onOpenMontantsAdmin={amountRestriction ? undefined : () => openMontantsDialog(true)} onGenerateCertificatToSign={() => trackDocumentTask(`generate:cert-sign:${c.id}`, "generate", undefined, () => generateCertificatToSignPdf(c, { entreprise, marche, convention, autorite }))} />
+        <CertificatAdminVisasCard
+          certificatId={c.id}
+          statut={c.statut}
+          onSuccess={fetchData}
+          refreshKey={adminRefreshKey}
+          onOpenMontantsAdmin={amountRestriction ? undefined : () => openMontantsDialog(true)}
+          onGenerateCertificatToSign={() => trackDocumentTask(`generate:cert-sign:${c.id}`, "generate", undefined, () => generateCertificatToSignPdf(c, { entreprise, marche, convention, autorite }))}
+          circuitTresor={circuitTresor}
+          reference={String(c.reference || c.numero || c.id)}
+          montantsRenseignes={c.montantCordon != null}
+          rejetOuvert={decisions.some(d => d.decision === "REJET_TEMP" && d.rejetTempStatus !== "RESOLU")}
+          onTransmettreAdmin={circuitTresor ? handleTransmettreAdmin : undefined}
+        />
       </div>
 
       <Dialog open={adminResolveId != null} onOpenChange={(o) => { if (!o && !adminResolveLoading) setAdminResolveId(null); }}>
