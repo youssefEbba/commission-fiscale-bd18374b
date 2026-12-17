@@ -32,9 +32,30 @@ interface Props {
   onOpenMontantsAdmin?: () => void;
   /** Génère le certificat à signer (même PDF que le Président), fourni par la page parente. */
   onGenerateCertificatToSign?: () => Promise<unknown> | void;
+  /**
+   * Circuit « Trésor » : aucun visa des directions. La carte montre l'étape du Trésor, que
+   * l'administrateur peut mener à sa place (montants, ouverture et transmission au Président).
+   */
+  circuitTresor?: boolean;
+  /** Référence affichée dans la fenêtre de transmission. */
+  reference?: string;
+  /** Montants du récapitulatif déjà renseignés. */
+  montantsRenseignes?: boolean;
+  /** Une demande de pièces est encore ouverte : la transmission est bloquée. */
+  rejetOuvert?: boolean;
+  /** Génère le certificat à signer et le transmet au Président à la place du Trésor. */
+  onTransmettreAdmin?: (motif: string) => Promise<void>;
 }
 
-const CertificatAdminVisasCard = ({ certificatId, statut, onSuccess, refreshKey, onOpenMontantsAdmin, onGenerateCertificatToSign }: Props) => {
+/** Statuts où le Trésor instruit encore le dossier (circuit « Trésor »). */
+const ETAPE_TRESOR_STATUTS: CertificatStatut[] = ["EN_CONTROLE", "INCOMPLETE", "A_RECONTROLER"];
+/** Statuts atteints une fois le crédit ouvert et le certificat transmis au Président. */
+const APRES_TRANSMISSION_STATUTS: CertificatStatut[] = ["EN_VALIDATION_PRESIDENT", "VALIDE_PRESIDENT", "EN_OUVERTURE_DGTCP", "OUVERT", "MODIFIE", "CLOTURE"];
+
+const CertificatAdminVisasCard = ({
+  certificatId, statut, onSuccess, refreshKey, onOpenMontantsAdmin, onGenerateCertificatToSign,
+  circuitTresor = false, reference, montantsRenseignes = false, rejetOuvert = false, onTransmettreAdmin,
+}: Props) => {
   const [generating, setGenerating] = useState(false);
   const { t } = useTranslation();
   const { hasPermission, hasRole } = useAuth();
@@ -70,6 +91,10 @@ const CertificatAdminVisasCard = ({ certificatId, statut, onSuccess, refreshKey,
   const [pecOpen, setPecOpen] = useState(false);
   const [pecMotif, setPecMotif] = useState("");
   const [pecSubmitting, setPecSubmitting] = useState(false);
+
+  const [transOpen, setTransOpen] = useState(false);
+  const [transMotif, setTransMotif] = useState("");
+  const [transSubmitting, setTransSubmitting] = useState(false);
 
   if (!canVisaOverride && !canOuvertureOverride) return null;
 
@@ -147,9 +172,30 @@ const CertificatAdminVisasCard = ({ certificatId, statut, onSuccess, refreshKey,
     }
   };
 
+  const submitTransmission = async () => {
+    if (!transMotif.trim() || !onTransmettreAdmin) return;
+    setTransSubmitting(true);
+    try {
+      await onTransmettreAdmin(transMotif.trim());
+      setTransOpen(false);
+      showSuccess(t("mise_en_place:detail.admin_tresor.toast_title"), t("mise_en_place:detail.admin_tresor.toast_desc"));
+      await load();
+      onSuccess?.();
+    } catch (e) {
+      showApiError(e, t("mise_en_place:detail.admin_tresor.error_title"));
+    } finally {
+      setTransSubmitting(false);
+    }
+  };
+
   const dgtcpRow = visas?.find((v) => v.role === "DGTCP");
-  const montantsBlocked = !!dgtcpRow && !dgtcpRow.pose && !dgtcpRow.visableParAdmin
+  const montantsBlocked = !circuitTresor && !!dgtcpRow && !dgtcpRow.pose && !dgtcpRow.visableParAdmin
     && dgtcpRow.codeBlocage === "MONTANTS_MANQUANTS";
+  // Circuit « Trésor » : seule la validation du Président reste une ligne de « visa ».
+  const lignes = circuitTresor ? visas?.filter((v) => v.role === "PRESIDENT") ?? null : visas;
+  const etapeTresorEnCours = circuitTresor && ETAPE_TRESOR_STATUTS.includes(statut);
+  const tresorTransmis = circuitTresor && APRES_TRANSMISSION_STATUTS.includes(statut);
+  const transmissionBloquee = !montantsRenseignes || rejetOuvert;
 
   const ouvertureAvailable = canOuvertureOverride && OUVERTURE_STATUTS.includes(statut);
 
@@ -160,9 +206,13 @@ const CertificatAdminVisasCard = ({ certificatId, statut, onSuccess, refreshKey,
           <CardContent className="p-6 space-y-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-primary" />
-              <h3 className="text-sm font-semibold">{t("mise_en_place:detail.admin_visas.title")}</h3>
+              <h3 className="text-sm font-semibold">
+                {circuitTresor ? t("mise_en_place:detail.admin_visas.title_tresor") : t("mise_en_place:detail.admin_visas.title")}
+              </h3>
             </div>
-            <p className="text-xs text-muted-foreground">{t("mise_en_place:detail.admin_visas.description")}</p>
+            <p className="text-xs text-muted-foreground">
+              {circuitTresor ? t("mise_en_place:detail.admin_visas.description_tresor") : t("mise_en_place:detail.admin_visas.description")}
+            </p>
 
             {statut === "ENVOYEE" && (
               <div className="rounded-lg border border-dashed border-primary/40 bg-primary/5 p-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -188,15 +238,54 @@ const CertificatAdminVisasCard = ({ certificatId, statut, onSuccess, refreshKey,
               </div>
             )}
 
+            {circuitTresor && (etapeTresorEnCours || tresorTransmis) && (
+              <div className="rounded-lg border p-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-testid="admin-etape-tresor">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium">{t("mise_en_place:detail.admin_tresor.title")}</span>
+                    {tresorTransmis ? (
+                      <Badge className="bg-green-100 text-green-700 text-[10px]">
+                        <CheckCircle className="h-3 w-3 me-1" />
+                        {t("mise_en_place:detail.admin_tresor.transmis")}
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className={`text-[10px] ${montantsRenseignes ? "bg-green-50 text-green-700 border-green-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
+                        {montantsRenseignes ? t("mise_en_place:detail.admin_tresor.montants_ok") : t("mise_en_place:detail.admin_tresor.montants_missing")}
+                      </Badge>
+                    )}
+                  </div>
+                  {etapeTresorEnCours && (
+                    <p className={`text-[11px] ${transmissionBloquee ? "text-amber-700" : "text-muted-foreground"}`}>
+                      {transmissionBloquee ? t("mise_en_place:detail.tresor.transmission_bloquee") : t("mise_en_place:detail.tresor.transmission_aide")}
+                    </p>
+                  )}
+                </div>
+                {etapeTresorEnCours && (
+                  <div className="flex flex-wrap gap-2">
+                    {onOpenMontantsAdmin && (
+                      <Button size="sm" variant="outline" onClick={onOpenMontantsAdmin}>
+                        {t("mise_en_place:detail.admin_tresor.action_montants")}
+                      </Button>
+                    )}
+                    {onTransmettreAdmin && (
+                      <Button size="sm" disabled={transmissionBloquee} onClick={() => { setTransMotif(""); setTransOpen(true); }}>
+                        {t("mise_en_place:detail.admin_tresor.action_transmettre")}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {loading && !visas ? (
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" /> {t("common:states.loading")}
               </div>
-            ) : !visas || visas.length === 0 ? (
+            ) : !lignes || lignes.length === 0 ? (
               <p className="text-xs text-muted-foreground">{t("common:states.empty")}</p>
             ) : (
               <div className="space-y-2">
-                {visas.map((v) => {
+                {lignes.map((v) => {
                   const isPresident = v.role === "PRESIDENT";
                   return (
                     <div key={v.role} className="rounded-lg border p-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -352,6 +441,26 @@ const CertificatAdminVisasCard = ({ certificatId, statut, onSuccess, refreshKey,
             <Button onClick={submit} disabled={submitting || !motif.trim() || (fileRequired && !file)}>
               {submitting && <Loader2 className="h-4 w-4 animate-spin me-1" />}
               {t("mise_en_place:detail.admin_visas.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={transOpen} onOpenChange={(o) => { if (!o && !transSubmitting) setTransOpen(false); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t("mise_en_place:detail.admin_tresor.dialog_title", { ref: reference ?? "" })}</DialogTitle>
+            <DialogDescription>{t("mise_en_place:detail.admin_tresor.dialog_warning")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5">
+            <Label>{t("mise_en_place:detail.admin_visas.motif_label")} *</Label>
+            <Textarea rows={3} value={transMotif} onChange={(e) => setTransMotif(e.target.value)} placeholder={t("mise_en_place:detail.admin_tresor.motif_placeholder")} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTransOpen(false)} disabled={transSubmitting}>{t("common:actions.cancel")}</Button>
+            <Button onClick={submitTransmission} disabled={transSubmitting || !transMotif.trim()}>
+              {transSubmitting && <Loader2 className="h-4 w-4 animate-spin me-1" />}
+              {t("mise_en_place:detail.admin_tresor.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

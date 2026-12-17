@@ -869,7 +869,11 @@ const UtilisationDetail = () => {
                                 <span className="text-[10px] text-amber-700 font-medium">{t("utilisations:bulletin.dgd_modified")}</span>
                               )}
                               {l.affectationModifieeParDgd === false && (
-                                <span className="text-[10px] text-emerald-700 font-medium">{t("utilisations:bulletin.dgd_validated")}</span>
+                                // Circuit « Trésor » : c'est le Trésor qui valide la liquidation ; la Douane
+                                // n'apparaît que si elle a modifié la ligne à sa demande.
+                                <span className="text-[10px] text-emerald-700 font-medium">
+                                  {circuitTresor ? t("utilisations:bulletin.tresor_validated") : t("utilisations:bulletin.dgd_validated")}
+                                </span>
                               )}
                             </div>
                           )}
@@ -892,7 +896,9 @@ const UtilisationDetail = () => {
                 const dateStr = formatDate(dateVisa || new Date());
                 return (
                   <div className="border-t bg-muted/20 p-4">
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">{t("utilisations:bulletin.annotation_title")}</p>
+                    <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold mb-3">
+                      {circuitTresor ? t("utilisations:bulletin.annotation_title_tresor") : t("utilisations:bulletin.annotation_title")}
+                    </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
                       <div className="rounded-lg border-2 border-amber-400 bg-amber-50 p-4">
                         <p className="text-xs uppercase tracking-wide text-amber-700 font-semibold">{t("utilisations:bulletin.a_payer_box")}</p>
@@ -1411,7 +1417,23 @@ const UtilisationDetail = () => {
           entity="UTILISATION"
           entityId={u.id}
           fields={[
-            { key: "montant", label: t("common:admin_correction.champs.montant"), type: "number", value: u.montant ?? "" },
+            // A120 : sur une TVA intérieure, le champ montre la TVA retenue au calcul (celle que
+            // l'apurement retire du crédit), et non un montant affiché qui pourrait en différer.
+            // Montant affiché et TVA retenue déjà différents (dossiers d'avant la correction) : le
+            // champ part vide pour que l'un comme l'autre puisse être saisi et appliqué.
+            u.type === "TVA_INTERIEURE"
+              ? (() => {
+                  const ecart = u.montant != null && u.montantTVAInterieure != null
+                    && Number(u.montant) !== Number(u.montantTVAInterieure);
+                  return {
+                    key: "montant", label: t("common:admin_correction.champs.montant"), type: "number" as const,
+                    value: ecart ? "" : (u.montantTVAInterieure ?? u.montant ?? ""),
+                    hint: ecart
+                      ? t("utilisations:admin_correction.montant_ecart", { affiche: fmtAmt(u.montant), retenu: fmtAmt(u.montantTVAInterieure) })
+                      : t("utilisations:admin_correction.montant_tva"),
+                  };
+                })()
+              : { key: "montant", label: t("common:admin_correction.champs.montant"), type: "number" as const, value: u.montant ?? "" },
             ...(u.type === "DOUANIER"
               ? [
                   {
@@ -1427,6 +1449,7 @@ const UtilisationDetail = () => {
           extraDocTypes={[...UTILISATION_DOCUMENT_TYPES]}
           docLabel={(code) => tTypeDocument(code) || code.replace(/_/g, " ")}
           onSuccess={fetchAll}
+          portee={u.type === "TVA_INTERIEURE" ? t("utilisations:admin_correction.portee_tva") : undefined}
         />
       </div>
 

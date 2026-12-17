@@ -107,7 +107,8 @@
       "resolve_rejet_btn": "Résoudre le rejet",
       "resolve_before_visa": "Résolvez le rejet avant de pouvoir viser",
       "history_summary_one": "Historique ({{count}} rejet résolu)",
-      "history_summary_other": "Historique ({{count}} rejets résolus)"
+      "history_summary_other": "Historique ({{count}} rejets résolus)",
+      "tresor_transmis": "Crédit ouvert et certificat transmis au Président"
     },
     "documents": {
       "title": "Documents du dossier",
@@ -157,7 +158,9 @@
       "toast_title": "Visa enregistré",
       "toast_desc": "Le visa a été posé à la place de {{role}}.",
       "error_title": "Échec du visa administrateur",
-      "admin_motif": "Motif administrateur"
+      "admin_motif": "Motif administrateur",
+      "title_tresor": "Administration du dossier",
+      "description_tresor": "Le Trésor instruit seul ce dossier : aucun visa des directions n'est attendu. En tant qu'administrateur, vous pouvez agir à sa place (prise en charge, montants, ouverture du crédit et transmission au Président) ou valider à la place du Président. Chaque action est tracée et journalisée."
     },
     "admin_ouverture": {
       "title": "Ouverture du crédit (administrateur)",
@@ -211,6 +214,21 @@
       "ouvrir_certificat_prepare": "Ouvrir le certificat préparé",
       "confirm_title": "Ouvrir le crédit {{ref}} et transmettre au Président",
       "confirm_text": "Les montants seront arrêtés et le certificat généré sera transmis au Président pour signature. Le crédit ne sera utilisable qu'après sa signature."
+    },
+    "admin_tresor": {
+      "title": "Trésor (DGTCP)",
+      "montants_ok": "Montants renseignés",
+      "montants_missing": "Montants à renseigner",
+      "transmis": "Crédit ouvert et certificat transmis au Président",
+      "action_montants": "Saisir les montants",
+      "action_transmettre": "Ouvrir le crédit et transmettre à la place du Trésor",
+      "dialog_title": "Ouvrir le crédit {{ref}} et transmettre au Président à la place du Trésor",
+      "dialog_warning": "Les montants seront arrêtés et le certificat généré sera transmis au Président pour signature. Le crédit ne sera utilisable qu'après sa signature. Action tracée et journalisée.",
+      "motif_placeholder": "Expliquez pourquoi vous agissez à la place du Trésor…",
+      "confirm": "Ouvrir et transmettre",
+      "toast_title": "Certificat transmis au Président",
+      "toast_desc": "Le crédit a été ouvert à la place du Trésor et le certificat transmis au Président.",
+      "error_title": "Échec de la transmission"
     }
   },
   "actions": {

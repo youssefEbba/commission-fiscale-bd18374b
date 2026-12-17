@@ -67,6 +67,8 @@ interface AdminCorrectionCardProps {
   docLabel?: (code: string) => string;
   /** Rechargement de la page appelante après succès. */
   onSuccess: () => void;
+  /** Ce que la correction change, quand cela dépend du dossier (sinon, le texte de l'entité). */
+  portee?: string;
 }
 
 const toInputValue = (v: string | number | null | undefined, type: AdminCorrectionField["type"]) => {
@@ -89,6 +91,7 @@ const AdminCorrectionCard = ({
   extraDocTypes = [],
   docLabel,
   onSuccess,
+  portee,
 }: AdminCorrectionCardProps) => {
   const { t } = useTranslation();
   const { hasRole } = useAuth();
@@ -210,7 +213,7 @@ const AdminCorrectionCard = ({
             {/* Ce que la correction change, et ce qu'elle ne change pas. */}
             <p className="flex items-start gap-2 rounded-md border border-sky-200 bg-sky-50/60 p-3 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
               <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <span>{t(`common:admin_correction.portee.${entity}`)}</span>
+              <span>{portee ?? t(`common:admin_correction.portee.${entity}`)}</span>
             </p>
 
             <div className="space-y-2">

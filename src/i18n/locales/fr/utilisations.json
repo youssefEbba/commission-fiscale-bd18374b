@@ -339,7 +339,9 @@
     "col_proposition": "Proposition entreprise",
     "proposition_none": "Non précisée",
     "dgd_validated": "Validé par DGD",
-    "dgd_modified": "Modifié par DGD"
+    "dgd_modified": "Modifié par DGD",
+    "tresor_validated": "Validé par le Trésor",
+    "annotation_title_tresor": "Liquidation validée par le Trésor"
   },
   "cheque": {
     "title": "Chèque certifié",
@@ -701,5 +703,10 @@
     "generer_transmettre": "Générer le certificat d'utilisation et transmettre au Président",
     "transmis_president": "Certificat d'utilisation généré et transmis au Président avec les quittances",
     "bulletin_requis": "Le bulletin annoté est obligatoire pour renvoyer la correction au Trésor."
+  },
+  "admin_correction": {
+    "montant_tva": "Montant de TVA retenu pour le calcul.",
+    "portee_tva": "La correction s'applique à la demande d'utilisation. Le montant de TVA corrigé est celui que le calcul retient : si le crédit est déjà débité, l'utilisation est recalculée et le solde intérieur du crédit ajusté de l'écart. Un certificat d'utilisation déjà émis n'est pas refait.",
+    "montant_ecart": "Le montant affiché ({{affiche}}) et la TVA retenue pour le calcul ({{retenu}}) diffèrent. Saisissez le bon montant : il deviendra les deux."
   }
 }
