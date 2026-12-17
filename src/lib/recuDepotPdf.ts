@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { drawOfficialHeader } from "@/lib/pdfOfficialHeader";
+import { chargerTextesDocuments, TEXTES_ORIGINE } from "@/lib/documentTextes";
 import { PDF_FONT, applyOfficialFont, loadOfficialWebFonts, CANVAS_FONT_AR, CANVAS_FONT_FR } from "@/lib/pdfFonts";
 import i18n from "@/i18n";
 import { formatAmount, formatDate, formatDateTime } from "@/i18n/format";
@@ -331,7 +332,9 @@ export async function generateRecuPdf(m: RecuModele, { documents = [], libelles 
   };
 
   // ===== En-tête institutionnel (identique au certificat) =====
-  y = drawOfficialHeader(doc, "pt");
+  // En-tête commun réécrit par la Commission. Un reçu de dépôt ne doit jamais manquer faute de
+  // textes : en cas d'échec de lecture, il garde l'en-tête d'origine.
+  y = drawOfficialHeader(doc, "pt", await chargerTextesDocuments().catch(() => TEXTES_ORIGINE));
   doc.setDrawColor(0).setLineWidth(0.8).line(M, y, W - M, y); y += 28;
   draw(t("title").toUpperCase(), W / 2, 16, true, "center"); y += 18;
   draw(t(`subtitle_processus.${m.processus}`), W / 2, 10, false, "center", "#444"); y += 24;

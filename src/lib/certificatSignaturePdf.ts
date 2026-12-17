@@ -3,9 +3,10 @@ import jsPDF from "jspdf";
 import { PDF_FONT, applyOfficialFont } from "@/lib/pdfFonts";
 import { drawVerificationQr } from "@/lib/verificationQr";
 import type { CertificatCreditDto, EntrepriseDto, MarcheDto, ConventionDto, AutoriteContractanteDto } from "@/lib/api";
-import emblem from "@/assets/logo-official.png";
 import signaturePresident from "@/assets/signature-president.png";
 import { resolveApposition, type PdfOutputOptions } from "@/lib/signatures";
+import { drawOfficialHeader } from "@/lib/pdfOfficialHeader";
+import { ecrireModele, filigraneApercu, hauteurModele, texteAjuste, textesPour, type OptionsTextes } from "@/lib/documentTextes";
 
 const CURRENCY = "MRU";
 
@@ -101,45 +102,26 @@ export interface CertificatPdfContext {
 export async function generateCertificatToSignPdf(
   c: CertificatCreditDto,
   ctx: CertificatPdfContext = {},
-  opts: PdfOutputOptions = {},
+  opts: PdfOutputOptions & OptionsTextes = {},
 ): Promise<Blob> {
   const { entreprise, marche, convention, autorite } = ctx;
+  const tx = await textesPour(opts);
   const doc = await applyOfficialFont(new jsPDF({ unit: "mm", format: "a4" }));
   const pageW = doc.internal.pageSize.getWidth();
   const M = 12;
   const W = pageW - M * 2;
 
-  // ---------- Emblème officiel ----------
-  try {
-    doc.addImage(emblem, "PNG", M, 8, 24, 24);
-  } catch {
-    // ignore si format non chargé
-  }
-
-  // ---------- En-tête ----------
-  doc.setFont(PDF_FONT, "bold");
-  doc.setTextColor(0, 102, 51);
-  doc.setFontSize(10);
-  doc.text("République Islamique de Mauritanie", pageW / 2, 12, { align: "center" });
-  doc.setFontSize(9);
-  doc.setFont(PDF_FONT, "italic");
-  doc.text("Honneur — Fraternité — Justice", pageW / 2, 17, { align: "center" });
+  // ---------- Emblème et en-tête officiels ----------
+  drawOfficialHeader(doc, "mm", tx);
 
   doc.setFont(PDF_FONT, "bold");
-  doc.setTextColor(0, 0, 0);
-  doc.setFontSize(12);
-  doc.text("MINISTÈRE DES FINANCES", pageW / 2, 24, { align: "center" });
-  doc.setFontSize(10);
-  doc.text("Commission Fiscale auprès du Ministre des Finances", pageW / 2, 29, { align: "center" });
-
   doc.setFontSize(11);
   doc.setTextColor(0, 102, 51);
-  doc.text("MARCHÉS PUBLICS À FINANCEMENT EXTÉRIEUR", pageW / 2, 38, { align: "center" });
+  texteAjuste(doc, tx.texte("certificat.surtitre"), pageW / 2, 38, W, { align: "center" });
   doc.setFontSize(13);
-  doc.text("CERTIFICAT DE CRÉDIT D'IMPÔTS", pageW / 2, 45, { align: "center" });
+  const t2 = texteAjuste(doc, tx.texte("certificat.titre"), pageW / 2, 45, W, { align: "center" });
   doc.setDrawColor(212, 175, 55);
   doc.setLineWidth(0.5);
-  const t2 = doc.getTextWidth("CERTIFICAT DE CRÉDIT D'IMPÔTS");
   doc.line(pageW / 2 - t2 / 2, 47, pageW / 2 + t2 / 2, 47);
   doc.setTextColor(0, 0, 0);
   doc.setDrawColor(0, 0, 0);
@@ -261,16 +243,24 @@ export async function generateCertificatToSignPdf(
   y += h2 + 6;
 
   // ---------- III - Certificat ----------
-  const h3 = 79;
-  section(doc, "III – CERTIFICAT", M, y, W, h3);
-  yy = y + 8;
   doc.setFontSize(9);
   doc.setFont(PDF_FONT, "normal");
-  doc.text(
-    "Dans le cadre de l'exonération du présent marché, l'entreprise désignée ci-dessus dispose :",
-    M + 4,
-    yy,
-  );
+  const introModele = tx.texte("certificat.introduction");
+  const introVars = {
+    reference: c.reference || c.numero || "",
+    entreprise: entreprise?.raisonSociale || c.entrepriseRaisonSociale || c.entrepriseNom || "",
+    marche: objet,
+  };
+  // Le cadre suit la longueur de l'introduction réécrite (une ligne dans le texte d'origine). Une
+  // deuxième ligne tient dans le cadre actuel, au-dessus du QR ; au-delà seulement, le cadre grandit,
+  // car tout ce qui suit descend vers la signature, déjà en bas de page.
+  const introOpts = { x: M + 4, largeur: W - 8, interligne: 4.5 };
+  const introH = hauteurModele(doc, introModele, introVars, { ...introOpts, y: 0 });
+  const h3 = 79 + Math.max(0, introH - 9);
+  section(doc, "III – CERTIFICAT", M, y, W, h3);
+  doc.setFontSize(9);
+  doc.setFont(PDF_FONT, "normal");
+  yy = ecrireModele(doc, introModele, introVars, { ...introOpts, y: y + 8 }) - 4.5;
   yy += 7;
   // Crédit douanier = b + c + d (c = taxes de consommation), calculé côté API.
   const douane = c.creditExterieurRecap ?? c.montantDouane ?? c.montantCordon;
@@ -279,7 +269,7 @@ export async function generateCertificatToSignPdf(
     c.montantTotal ??
     ((Number(douane) || 0) + (Number(interieur) || 0));
   doc.text("•", M + 4, yy);
-  inlineField(doc, "d'un crédit d'impôt douanier de", fmtMontant(douane), M + 8, yy, M + W - 4);
+  inlineField(doc, tx.texte("certificat.credit_douanier"), fmtMontant(douane), M + 8, yy, M + W - 4);
   yy += 7;
   doc.setFontSize(8);
   doc.text(
@@ -290,25 +280,20 @@ export async function generateCertificatToSignPdf(
   doc.setFontSize(9);
   yy += 5;
   doc.text("•", M + 4, yy);
-  inlineField(doc, "d'un crédit d'impôt intérieur de", fmtMontant(interieur), M + 8, yy, M + W - 4);
+  inlineField(doc, tx.texte("certificat.credit_interieur"), fmtMontant(interieur), M + 8, yy, M + W - 4);
   yy += 7;
   doc.text("•", M + 4, yy);
-  inlineField(doc, "TOTAL du crédit d'impôt", fmtMontant(totalNum), M + 8, yy, M + W - 4);
+  inlineField(doc, tx.texte("certificat.credit_total"), fmtMontant(totalNum), M + 8, yy, M + W - 4);
   yy += 9;
   doc.setFont(PDF_FONT, "normal");
-  // Valeur placée après la largeur réelle du libellé (dépend de la police).
-  const dateLine = (label: string, value: string, minOffset: number) => {
-    const vx = Math.max(M + minOffset, M + 4 + doc.getTextWidth(label) + 2);
-    doc.text(label, M + 4, yy);
-    doc.text(value, vx, yy);
-    doc.line(vx, yy + 0.8, M + W - 60, yy + 0.8);
-  };
-  dateLine("Ces crédits sont disponibles à compter du", fmtDate(c.dateEmission) || "", 62);
+  // Dates : valeurs soulignées en pointillé, comme sur le formulaire ; champ vide = pointillés.
+  const dateOpts = { x: M + 4, largeur: W - 45, interligne: 7, pointilles: true, blanc: 30 };
+  ecrireModele(doc, tx.texte("certificat.disponibilite"), { date_disponibilite: fmtDate(c.dateEmission) }, { ...dateOpts, y: yy });
   yy += 7;
-  dateLine("Date de validité :", fmtDate(c.dateValidite) || "", 35);
+  ecrireModele(doc, tx.texte("certificat.validite"), { date_validite: fmtDate(c.dateValidite) }, { ...dateOpts, y: yy });
 
   // ---------- QR code de vérification (code = numéro officiel) ----------
-  {
+  if (!opts.apercu) {
     const qrSize = 25;
     await drawVerificationQr(doc, numero, M + W - qrSize - 6, y + h3 - qrSize - 10, qrSize);
   }
@@ -319,12 +304,17 @@ export async function generateCertificatToSignPdf(
   const today = new Date().toLocaleDateString("fr-FR");
   doc.setFont(PDF_FONT, "bold");
   doc.setFontSize(10);
-  doc.text(`À Nouakchott, le ${today}`, pageW / 2, y, { align: "center" });
+  ecrireModele(doc, tx.texte("certificat.lieu_date"), { date: today }, { x: M, y, largeur: W, interligne: 5, align: "center", style: "bold" });
   y += 6;
-  doc.text("Le Président de la Commission Fiscale", pageW / 2, y, { align: "center" });
-  y += 4;
-  // Signature du Président : image stockée côté serveur, repli sur l'asset local.
-  const { sig: presidentSig, cachet } = await resolveApposition(opts.apposition, signaturePresident);
+  for (const ligne of tx.lignes("certificat.signataire")) {
+    texteAjuste(doc, ligne, pageW / 2, y, W, { align: "center" });
+    y += 4.5;
+  }
+  y -= 0.5;
+  // Signature du Président : image stockée côté serveur, repli sur l'asset local. Jamais dans un aperçu.
+  const { sig: presidentSig, cachet } = opts.apercu
+    ? { sig: null, cachet: null }
+    : await resolveApposition(opts.apposition, signaturePresident);
   if (cachet) {
     try { doc.addImage(cachet, "PNG", pageW / 2 - 50, y - 2, 26, 26); } catch { /* ignore */ }
   }
@@ -339,7 +329,8 @@ export async function generateCertificatToSignPdf(
   }
   doc.setFont(PDF_FONT, "normal");
   doc.setFontSize(9);
-  doc.text("(Signature et cachet)", pageW / 2, y, { align: "center" });
+  texteAjuste(doc, tx.texte("certificat.mention_signature"), pageW / 2, y, W, { align: "center" });
+  if (opts.apercu) filigraneApercu(doc);
 
 
 

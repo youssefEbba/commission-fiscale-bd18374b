@@ -8,10 +8,11 @@ import type {
   ConventionDto,
   AutoriteContractanteDto,
 } from "@/lib/api";
-import emblem from "@/assets/logo-official.png";
 import signaturePresident from "@/assets/signature-president.png";
 import { resolveApposition, type AppositionOptions } from "@/lib/signatures";
 import { hasCreditInterieur, hasCreditExterieur } from "@/lib/visas";
+import { drawOfficialHeader } from "@/lib/pdfOfficialHeader";
+import { ecrireModele, filigraneApercu, hauteurModele, texteAjuste, textesPour, type OptionsTextes } from "@/lib/documentTextes";
 
 const CURRENCY = "MRU";
 
@@ -110,44 +111,28 @@ export async function generateAdoptionLetterPdf(
   d: DemandeCorrectionDto,
   ctx: AdoptionLetterContext = {},
   apposition?: AppositionOptions,
+  opts: OptionsTextes = {},
 ): Promise<Blob> {
   const { entreprise, marche, convention, autorite } = ctx;
+  const tx = await textesPour(opts);
+  // Aperçu de l'écran d'édition des textes : jamais de signature ni de cachet.
+  if (opts.apercu) apposition = { mode: "MANUSCRIT_SCANNE" };
   const doc = await applyOfficialFont(new jsPDF({ unit: "mm", format: "a4" }));
   const pageW = doc.internal.pageSize.getWidth();
   const M = 12;
   const W = pageW - M * 2;
 
-  // ---------- Emblème officiel ----------
-  try {
-    doc.addImage(emblem, "PNG", M, 8, 24, 24);
-  } catch {
-    // ignore si l'asset n'est pas chargé
-  }
-
-  // ---------- En-tête ----------
-  doc.setFont(PDF_FONT, "bold");
-  doc.setTextColor(0, 102, 51);
-  doc.setFontSize(10);
-  doc.text("République Islamique de Mauritanie", pageW / 2, 12, { align: "center" });
-  doc.setFontSize(9);
-  doc.setFont(PDF_FONT, "italic");
-  doc.text("Honneur — Fraternité — Justice", pageW / 2, 17, { align: "center" });
+  // ---------- Emblème et en-tête officiels ----------
+  drawOfficialHeader(doc, "mm", tx);
 
   doc.setFont(PDF_FONT, "bold");
-  doc.setTextColor(0, 0, 0);
-  doc.setFontSize(12);
-  doc.text("MINISTÈRE DES FINANCES", pageW / 2, 24, { align: "center" });
-  doc.setFontSize(10);
-  doc.text("Commission Fiscale auprès du Ministre des Finances", pageW / 2, 29, { align: "center" });
-
   doc.setFontSize(11);
   doc.setTextColor(0, 102, 51);
-  doc.text("MARCHÉS PUBLICS À FINANCEMENT EXTÉRIEUR", pageW / 2, 38, { align: "center" });
+  texteAjuste(doc, tx.texte("adoption.surtitre"), pageW / 2, 38, W, { align: "center" });
   doc.setFontSize(13);
-  doc.text("LETTRE D'ADOPTION", pageW / 2, 45, { align: "center" });
+  const t2 = texteAjuste(doc, tx.texte("adoption.titre"), pageW / 2, 45, W, { align: "center" });
   doc.setDrawColor(212, 175, 55);
   doc.setLineWidth(0.5);
-  const t2 = doc.getTextWidth("LETTRE D'ADOPTION");
   doc.line(pageW / 2 - t2 / 2, 47, pageW / 2 + t2 / 2, 47);
   doc.setTextColor(0, 0, 0);
   doc.setDrawColor(0, 0, 0);
@@ -278,28 +263,29 @@ export async function generateAdoptionLetterPdf(
   // ---------- V - Décision ----------
   doc.setFont(PDF_FONT, "normal");
   doc.setFontSize(10);
-  const decisionText = [
-    `La Commission Fiscale, réunie en session, a examiné la demande de correction référencée ${refLisible || "—"},`,
-    `déposée par ${raisonSociale || "l'entreprise"} pour le marché « ${objet || "non précisé"} »`,
-    `relatif à la convention « ${convIntitule || convRef || "non précisée"} ».`,
-    "",
-    `Après examen des pièces du dossier et des avis des membres concernés, la Commission décide d'ADOPTER`,
-    `la présente demande pour un montant total de crédit d'impôt de ${fmtMontant(total) || "—"}.`,
-    "",
-    "La présente lettre d'adoption est établie pour servir et valoir ce que de droit.",
-  ];
+  // Texte de la décision, réécrit par la Commission ; les valeurs du dossier remplacent les {variables}.
+  const decisionModele = tx.texte("adoption.decision");
+  const decisionVars = {
+    reference: refLisible || "—",
+    date_depot: fmtDate(d.dateDepot) || "—",
+    entreprise: raisonSociale || "l'entreprise",
+    marche: objet || "non précisé",
+    convention: convIntitule || convRef || "non précisée",
+    autorite: autoriteLabel || "—",
+    nature_credit: creditNature(d),
+    credit_exterieur: fmtMontant(creditExt) || "—",
+    credit_interieur: fmtMontant(creditInt) || "—",
+    montant_total: fmtMontant(total) || "—",
+  };
+  const LINE = 4.8;
+  const BLANK = 3;
+  const decisionOpts = { x: M + 4, largeur: W - 8, interligne: LINE, ecartParagraphe: BLANK };
 
   // Pré-calcul de la hauteur réelle du bloc V (texte + signature)
-  const LINE = 4.8;
-  const PARA_GAP = 0.8;
-  const BLANK = 3;
-  const wrapped = decisionText.map((line) =>
-    line ? (doc.splitTextToSize(line, W - 8) as string[]) : null,
-  );
-  let textH = 0;
-  for (const lines of wrapped) textH += lines ? LINE * lines.length + PARA_GAP : BLANK;
+  const textH = hauteurModele(doc, decisionModele, decisionVars, { ...decisionOpts, y: 0 });
+  const signataire = tx.lignes("adoption.signataire");
   // titre signataire + emblème/cachet (24 mm) + trait
-  const signatureH = 4 + 3 + 24 + 2;
+  const signatureH = 4 + 3 + 24 + 2 + (signataire.length - 1) * 4.5;
   const h5 = SEC_TOP + textH + signatureH;
 
   const FOOTER_Y = 287;
@@ -310,7 +296,7 @@ export async function generateAdoptionLetterPdf(
     doc.setTextColor(100);
     const now = new Date().toLocaleDateString("fr-FR");
     doc.text(`Document généré le ${now} — Réf. technique : ${d.id}`, M, FOOTER_Y);
-    doc.text("Commission Fiscale — Ministère des Finances", pageW - M, FOOTER_Y, { align: "right" });
+    texteAjuste(doc, tx.texte("adoption.pied_de_page"), pageW - M, FOOTER_Y, W / 2, { align: "right" });
     doc.setTextColor(0);
   };
 
@@ -327,20 +313,16 @@ export async function generateAdoptionLetterPdf(
   doc.setFont(PDF_FONT, "normal");
   doc.setFontSize(10);
   doc.setTextColor(0, 0, 0);
-  for (const lines of wrapped) {
-    if (!lines) {
-      yy += BLANK;
-      continue;
-    }
-    doc.text(lines, M + 4, yy, { lineHeightFactor: LINE / (10 * 0.3528) });
-    yy += LINE * lines.length + PARA_GAP;
-  }
+  yy = ecrireModele(doc, decisionModele, decisionVars, { ...decisionOpts, y: yy });
 
   // Signature
   yy += 4;
   doc.setFont(PDF_FONT, "bold");
   doc.setFontSize(10);
-  doc.text("Le Président de la Commission Fiscale", M + W - 4, yy, { align: "right" });
+  signataire.forEach((ligne, i) => {
+    if (i > 0) yy += 4.5;
+    texteAjuste(doc, ligne, M + W - 4, yy, W - 8, { align: "right" });
+  });
   yy += 3;
   const { sig: presidentSig, cachet } = await resolveApposition(apposition, signaturePresident);
   if (cachet) {
@@ -358,6 +340,7 @@ export async function generateAdoptionLetterPdf(
 
   // ---------- Pied de page ----------
   drawFooter();
+  if (opts.apercu) filigraneApercu(doc);
 
   return doc.output("blob");
 }

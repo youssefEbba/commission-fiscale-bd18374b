@@ -21,6 +21,104 @@
     "empty": "لا توجد إعدادات.",
     "too_long": "{{max}} حرفًا كحد أقصى"
   },
+  "textes_documents": {
+    "title": "نصوص الوثائق",
+    "subtitle": "العناوين والعبارات والإشارات والموقّعون في رسالة الاعتماد وشهادة الائتمان الضريبي وشهادات الاستخدام. تتبع تسميات الحقول والتخطيط النماذج الرسمية ولا تتغير. يُطبَّق النص المعدَّل على الوثائق التي تُنتَج بعده؛ أما الوثائق الصادرة سابقًا فلا تتغير.",
+    "documents": {
+      "adoption": "رسالة الاعتماد",
+      "certificat": "شهادة الائتمان الضريبي",
+      "utilisation_douane": "الاستخدام – الائتمان الجمركي",
+      "utilisation_tva": "الاستخدام – الائتمان الداخلي",
+      "entete": "الترويسة المشتركة"
+    },
+    "entete_note": "تظهر الترويسة على جميع الوثائق: رسالة الاعتماد والشهادات وإيصالات الإيداع.",
+    "libelles": {
+      "entete": {
+        "republique": "الدولة",
+        "devise": "الشعار الوطني",
+        "ministere": "الوزارة",
+        "commission": "اللجنة"
+      },
+      "adoption": {
+        "surtitre": "العنوان الفرعي",
+        "titre": "عنوان الوثيقة",
+        "decision": "نص القرار",
+        "signataire": "الموقّع",
+        "pied_de_page": "تذييل الصفحة"
+      },
+      "certificat": {
+        "surtitre": "العنوان الفرعي",
+        "titre": "عنوان الوثيقة",
+        "introduction": "العبارة التمهيدية للائتمانات",
+        "credit_douanier": "سطر الائتمان الجمركي",
+        "credit_interieur": "سطر الائتمان الداخلي",
+        "credit_total": "سطر المجموع",
+        "disponibilite": "تاريخ الإتاحة",
+        "validite": "تاريخ الصلاحية",
+        "lieu_date": "مكان التوقيع وتاريخه",
+        "signataire": "الموقّع",
+        "mention_signature": "الإشارة تحت التوقيع"
+      },
+      "utilisation_douane": {
+        "surtitre": "العنوان الفرعي",
+        "titre": "عنوان الوثيقة",
+        "code_formulaire": "رمز الاستمارة",
+        "demande_deduction": "طلب الخصم",
+        "mention_signature": "إشارة توقيع المؤسسة",
+        "validite": "إفادة صلاحية الائتمان",
+        "visa_tresor": "تأشيرة الخزينة",
+        "signataire": "الموقّع",
+        "titre_annexe": "عنوان الملحق"
+      },
+      "utilisation_tva": {
+        "surtitre": "العنوان الفرعي",
+        "titre": "عنوان الوثيقة",
+        "demande_deduction": "طلب الخصم",
+        "mention_signature": "إشارة توقيع المؤسسة",
+        "validite": "إفادة صلاحية الائتمان",
+        "lieu_date": "مكان التوقيع وتاريخه",
+        "signataire": "الموقّع"
+      }
+    },
+    "variables": {
+      "reference": "مرجع الملف",
+      "date_depot": "تاريخ الإيداع",
+      "entreprise": "المؤسسة",
+      "marche": "الصفقة",
+      "convention": "الاتفاقية",
+      "autorite": "السلطة المتعاقدة",
+      "nature_credit": "طبيعة الائتمان",
+      "credit_exterieur": "الائتمان الخارجي",
+      "credit_interieur": "الائتمان الداخلي",
+      "montant_total": "المبلغ الإجمالي",
+      "date_disponibilite": "تاريخ الإتاحة",
+      "date_validite": "تاريخ الصلاحية",
+      "date": "تاريخ التوقيع",
+      "credit": "رقم الائتمان",
+      "date_credit": "تاريخ الائتمان",
+      "date_marche": "تاريخ الصفقة",
+      "montant": "المبلغ"
+    },
+    "variables_label": "إدراج قيمة من الملف:",
+    "variables_inconnues": "قيمة غير معروفة في هذا الموضع، تُكتب كما هي في الوثيقة: {{liste}}",
+    "origine": "النص الأصلي",
+    "modifie": "عُدِّل في {{date}} من قِبل {{auteur}}",
+    "enregistrer": "حفظ",
+    "annuler": "إلغاء",
+    "retablir": "استعادة النص الأصلي",
+    "retablir_titre": "استعادة النص الأصلي؟",
+    "retablir_description": "يُحذف النص المعدَّل؛ وستعتمد الوثائق القادمة النص الأصلي أدناه. يحتفظ سجل التدقيق بالنص المحذوف.",
+    "enregistre": "تم حفظ النص: يُطبَّق على الوثائق القادمة",
+    "retabli": "تمت استعادة النص الأصلي",
+    "erreur_chargement": "تعذّر تحميل نصوص الوثائق",
+    "erreur_enregistrement": "تعذّر حفظ النص",
+    "vide": "لا يمكن أن يكون النص فارغًا: للعودة إلى النص الأصلي، استخدم «استعادة».",
+    "trop_long": "{{max}} حرفًا على الأكثر",
+    "non_enregistres": "تعديلات غير محفوظة: {{count}}",
+    "apercu_titre": "معاينة — {{document}}",
+    "apercu_note": "ملف افتراضي، دون توقيع أو ختم أو رمز QR. تظهر فيه النصوص قيد الكتابة قبل حفظها.",
+    "apercu_erreur": "تعذّرت المعاينة:"
+  },
   "secteurs": {
     "title": "قطاعات النشاط",
     "subtitle": "مرجع يُستخدم لتصنيف المؤسسات المستفيدة.",
