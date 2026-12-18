@@ -124,7 +124,11 @@ export const marcheApi = {
       rawBody: formData,
     });
   },
-  updateStatut: (id: number, statut: StatutMarche) => apiFetch<MarcheDto>(`/marches/${id}`, { method: "PUT", body: { statut } }),
+  /**
+   * Annulation d'un marché (`marche.manage`). 409 si une demande de correction est en instruction
+   * sur le marché ou si un crédit non annulé en est né : message du serveur affiché tel quel.
+   */
+  annuler: (id: number) => apiFetch<MarcheDto>(`/marches/${id}/annulation`, { method: "POST" }),
 };
 
 // Délégués (AC -> UPM/UEP)
@@ -194,6 +198,8 @@ export interface CertificatCreditDto extends CertificatRecapFiscal {
   equipementsPresents?: boolean | null;
   id: number;
   reference?: string;
+  /** Référence de dépôt remplacée par le numéro final (ex. CR-0003-12-2026), `null` sinon. */
+  referenceDepot?: string | null;
   numero?: string;
   autoriteContractanteNom?: string;
   autoriteContractanteMinistereTutelleNom?: string;

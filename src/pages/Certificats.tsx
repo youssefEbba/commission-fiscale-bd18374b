@@ -15,7 +15,6 @@ import {
   CertificatStatut,
   CERTIFICAT_STATUT_VALUES,
   PageResponse,
-  sousTraitanceApi,
 } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -31,6 +30,7 @@ import { usePageTitle } from "@/hooks/usePageTitle";
 import { tStatutCertificat } from "@/i18n/enums";
 import { formatAmount, formatDate } from "@/i18n/format";
 import CreditLink from "@/components/credits/CreditLink";
+import { creditSousTraite } from "@/lib/recette1812";
 
 const PAGE_SIZES = [10, 20, 50, 100];
 const toInstant = (d: string, end = false) => (d ? `${d}T${end ? "23:59:59" : "00:00:00"}Z` : undefined);
@@ -76,20 +76,10 @@ const Certificats = () => {
     if (!user?.entrepriseId) return;
     setLoading(true);
     try {
-      const own = await certificatCreditApi.getByEntreprise(user.entrepriseId);
-      const sts = await sousTraitanceApi.getAll().catch(() => [] as any[]);
-      const mine = sts.filter((st: any) => st.sousTraitantEntrepriseId === user.entrepriseId && st.statut === "AUTORISEE");
-      const ownIds = new Set(own.map((c) => c.id));
-      const stIds = new Set<number>();
-      const extra: CertificatCreditDto[] = [];
-      for (const st of mine) {
-        if (ownIds.has(st.certificatCreditId) || stIds.has(st.certificatCreditId)) continue;
-        stIds.add(st.certificatCreditId);
-        const c = await certificatCreditApi.getById(st.certificatCreditId).catch(() => null);
-        if (c) extra.push(c);
-      }
-      setSousTraiteIds(stIds);
-      setEntrepriseAll([...own, ...extra]);
+      // Le serveur renvoie les crédits de l'entreprise et ceux où elle est sous-traitante autorisée.
+      const all = await certificatCreditApi.getAll();
+      setSousTraiteIds(new Set(all.filter((c) => creditSousTraite(c, user.entrepriseId)).map((c) => c.id)));
+      setEntrepriseAll(all);
       setErreurChargement(false);
     } catch {
       setErreurChargement(true);

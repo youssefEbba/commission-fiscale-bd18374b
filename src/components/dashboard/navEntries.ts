@@ -31,7 +31,8 @@ export function isGroup(entry: NavEntry): entry is NavGroup {
 
 export const NAV_ENTRIES: NavEntry[] = [
   { labelKey: "dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { labelKey: "conventions", href: "/dashboard/conventions", icon: ScrollText, roles: ["AUTORITE_CONTRACTANTE", "AUTORITE_UPM", "AUTORITE_UEP", "DGD", "DGTCP", "DGI", "DGB", "PRESIDENT", "ADMIN_SI"] },
+  // Mêmes rôles que la route /dashboard/conventions (UPM / UEP n'y ont pas accès).
+  { labelKey: "conventions", href: "/dashboard/conventions", icon: ScrollText, roles: ["AUTORITE_CONTRACTANTE", "DGD", "DGTCP", "DGI", "DGB", "PRESIDENT", "ADMIN_SI"] },
   {
     // Attributions / Marchés : les marchés et leurs avenants (une entreprise ne voit que les avenants).
     labelKey: "marches",

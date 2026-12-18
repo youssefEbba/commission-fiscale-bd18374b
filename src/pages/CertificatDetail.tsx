@@ -33,6 +33,7 @@ import { type UtilisationPresence } from "@/lib/certificatEditability";
 import { canManageArchiveCredit } from "@/lib/archiveCreditGestion";
 import { resultatDebitVisible } from "@/lib/utilisationCircuit";
 import { ArchiveCreditActions } from "@/components/archive/ArchiveCreditActions";
+import { ReferenceDepotLigne } from "@/components/common/ReferenceDepotLigne";
 
 const STATUT_COLORS_CERT = CERTIFICAT_STATUT_COLORS;
 
@@ -211,6 +212,7 @@ const CertificatDetail = () => {
               {t("certificats:detail.title", { ref: certRef })}
             </h1>
             <p className="text-muted-foreground text-sm mt-1">{t("certificats:detail.subtitle")}</p>
+            <ReferenceDepotLigne dossier={c} />
           </div>
           <Button variant="outline" onClick={openGed}>
             <FileText className="h-4 w-4 me-2" /> {t("certificats:detail.ged_button")}

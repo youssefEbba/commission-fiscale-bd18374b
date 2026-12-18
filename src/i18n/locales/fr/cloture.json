@@ -54,7 +54,10 @@
     "motif_placeholder": "Choisir un motif",
     "cancel": "Annuler",
     "submit": "Soumettre",
-    "soldes_restants": "Soldes restants : {{list}} — le motif « Solde à zéro » n'est pas proposé."
+    "soldes_restants": "Soldes restants : {{list}} — le motif « Solde à zéro » n'est pas proposé.",
+    "precision_label": "Précision du motif",
+    "confirm_title": "Confirmer la proposition de {{operation}}",
+    "confirm_desc": "Crédit {{credit}} — motif : {{motif}}."
   },
   "step2": {
     "description": "Étape 2 — PRESIDENT : valider ou rejeter la proposition.",

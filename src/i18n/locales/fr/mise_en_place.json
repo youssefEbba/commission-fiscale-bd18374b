@@ -283,7 +283,8 @@
       "marche_montant_ttc": "Montant contrat TTC",
       "marche_devise": "Devise",
       "marche_linked": "Contrat créé et rattaché à la demande de correction",
-      "marche_montant_credit": "Montant du crédit d'impôt"
+      "marche_montant_credit": "Montant du crédit d'impôt",
+      "locked_suffix_ouvert": " (crédit déjà ouvert)"
     },
     "edit": {
       "title_draft": "Modifier le brouillon {{ref}}",

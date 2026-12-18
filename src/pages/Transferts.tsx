@@ -34,6 +34,7 @@ import { ArrowRightLeft, Search, RefreshCw, Loader2, Plus, Eye, Filter, CheckCir
 import DocumentGED from "@/components/ged/DocumentGED";
 import { emettreRecuDepot, recuCibles } from "@/lib/recuDepot";
 import { displayRef } from "@/lib/displayRef";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 // Permissions acceptées par le serveur pour POST /{id}/decisions (rejet temporaire) et PUT /decisions/{id}/resolve.
 const REJET_TEMP_PERMS = ["transfert.dgd.visa", "transfert.dgi.visa", "transfert.dgtcp.update", "transfert.president.validate", "transfert.president.reject"];
@@ -285,6 +286,8 @@ const Transferts = () => {
   }, [data, isCircuitRole]);
 
   // Visa direct depuis la file (DGD / DGI / DGTCP) — proposé seulement si le serveur dit visablePourMoi.
+  /** Visa irréversible : confirmation avant l'envoi (comme sur la fiche). */
+  const [confirmViser, setConfirmViser] = useState<TransfertCreditDto | null>(null);
   const handleViserRow = async (tr: TransfertCreditDto) => {
     setActionLoading(tr.id);
     try {
@@ -404,7 +407,7 @@ const Transferts = () => {
                             <Eye className="h-4 w-4 me-1" /> {t("transferts:list.open")}
                           </Button>
                           {aViserIds.has(tr.id) && role !== "PRESIDENT" && (
-                            <Button size="sm" disabled={actionLoading === tr.id} onClick={() => handleViserRow(tr)}>
+                            <Button size="sm" disabled={actionLoading === tr.id} onClick={() => setConfirmViser(tr)}>
                               {actionLoading === tr.id ? <Loader2 className="h-4 w-4 animate-spin me-1" /> : <Stamp className="h-4 w-4 me-1" />}
                               {t("transferts:circuit.btn_viser")}
                             </Button>
@@ -668,6 +671,11 @@ const Transferts = () => {
                 <div className="flex justify-between"><span className="text-muted-foreground">{t("transferts:create.summary_d_prime")}</span><span className="font-medium">{formatAmount(resubmitCert.tvaImportationDouane)}</span></div>
               </div>
             )}
+            {selectedCert && (selectedCert.soldeCordon ?? 0) > 0 && (
+              <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">
+                {t("transferts:create.droits_perdus", { montant: formatAmount(selectedCert.soldeCordon) })}
+              </div>
+            )}
             <div>
               <Label>{t("transferts:create.montant_label")}</Label>
               <div className="mt-1 px-3 py-2 rounded-md border border-border bg-muted/30 text-sm font-semibold">
@@ -749,6 +757,20 @@ const Transferts = () => {
         onUpload={handleGEDUpload}
         onRefresh={refreshDocs}
       />
+      <AlertDialog open={confirmViser !== null} onOpenChange={(o) => { if (!o) setConfirmViser(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("transferts:circuit.visa_confirm_title")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("transferts:circuit.visa_confirm_desc", { ref: confirmViser ? displayRef(confirmViser) : "—" })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const tr = confirmViser; setConfirmViser(null); if (tr) void handleViserRow(tr); }}>
+              {t("transferts:circuit.visa_confirm_action")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 };

@@ -38,7 +38,7 @@ import { tStatutConvention, tTypeDocument } from "@/i18n/enums";
 import { formatDate, formatAmount, formatNumber } from "@/i18n/format";
 import ClickableTableRow from "@/components/ui/clickable-table-row";
 import { echeanceConvention } from "@/lib/conventionEcheance";
-import { canEditConvention, conventionCancelMode, conventionAutorites, conventionBailleurs, canDecideConvention } from "@/lib/conventionEditability";
+import { canEditConvention, conventionCancelMode, conventionAutorites, conventionBailleurs, conventionDecisions } from "@/lib/conventionEditability";
 import ConventionRejectDialog from "@/components/conventions/ConventionRejectDialog";
 import ConventionEditDialog from "@/components/conventions/ConventionEditDialog";
 import ConventionCancelDialog from "@/components/conventions/ConventionCancelDialog";
@@ -409,15 +409,19 @@ const Conventions = () => {
                                   <DropdownMenuItem onClick={() => openDocuments(c)}>
                                     <Paperclip className="h-4 w-4 me-2" /> {t("conventions:actions.documents")}
                                   </DropdownMenuItem>
-                                  {canDecideConvention(c, isDGB || isDGI) && (
+                                  {(conventionDecisions(c, hasPermission).valider || conventionDecisions(c, hasPermission).rejeter) && (
                                     <>
                                       <DropdownMenuSeparator />
-                                      <DropdownMenuItem onClick={() => handleStatutChange(c.id, "VALIDE")}>
-                                        <ShieldCheck className="h-4 w-4 me-2 text-green-600" /> {t("conventions:actions.validate")}
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem onClick={() => openReject(c)}>
-                                        <ShieldX className="h-4 w-4 me-2 text-destructive" /> {t("conventions:actions.reject")}
-                                      </DropdownMenuItem>
+                                      {conventionDecisions(c, hasPermission).valider && (
+                                        <DropdownMenuItem onClick={() => handleStatutChange(c.id, "VALIDE")}>
+                                          <ShieldCheck className="h-4 w-4 me-2 text-green-600" /> {t("conventions:actions.validate")}
+                                        </DropdownMenuItem>
+                                      )}
+                                      {conventionDecisions(c, hasPermission).rejeter && (
+                                        <DropdownMenuItem onClick={() => openReject(c)}>
+                                          <ShieldX className="h-4 w-4 me-2 text-destructive" /> {t("conventions:actions.reject")}
+                                        </DropdownMenuItem>
+                                      )}
                                     </>
                                   )}
                                   {(canEditConvention(c, user?.autoriteContractanteId, canUpdate, isAdmin) || cancelModeOf(c)) && (

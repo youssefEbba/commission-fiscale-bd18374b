@@ -57,6 +57,10 @@ export interface MainCouranteLigneDto {
   certificatReference?: string | null;
   /** N° du marché (aussi pour les demandes de correction). */
   marcheNumero?: string | null;
+  /** Référence de dépôt du dossier, remplacée par son numéro final (null sinon). */
+  referenceDepot?: string | null;
+  /** Référence de dépôt du crédit concerné (null sinon). */
+  certificatReferenceDepot?: string | null;
 }
 /** Forme exacte non figée : chaîne ou objet { processus, raison }. */
 export type MainCouranteNonCouvert = string | { processus?: string; raison?: string; message?: string };
@@ -280,6 +284,9 @@ export interface DossierGedDto {
   marcheNumero?: string;
   marcheIntitule?: string;
   certificatId?: number;
+  /** Statut du crédit : « mis en place » seulement OUVERT / MODIFIE / CLOTURE. */
+  certificatStatut?: string | null;
+  demandeCorrectionReference?: string | null;
   dateCreation: string;
   etapes: DossierEtapeGed[];
 }

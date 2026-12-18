@@ -132,7 +132,7 @@
     "merge_error_desc": "Impossible de fusionner les PDF",
     "modal_title": "Documents — {{ref}}",
     "add_doc": "Ajouter un document",
-    "upload_success": "Document uploadé",
+    "upload_success": "Document enregistré",
     "upload_failure": "Échec upload : {{name}}",
     "deleted": "Document supprimé",
     "replaced": "Document remplacé",

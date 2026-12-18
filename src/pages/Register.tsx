@@ -20,6 +20,9 @@ import { useToast } from "@/hooks/use-toast";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { LanguageSwitcher } from "@/i18n/LanguageSwitcher";
 
+/** Même règle que « Mon profil » et que le serveur. */
+const MOT_DE_PASSE_MIN = 8;
+
 const ACCEPT: Record<string, string> = { PDF: ".pdf", IMAGE: ".png,.jpg,.jpeg", WORD: ".doc,.docx", EXCEL: ".xls,.xlsx" };
 
 /**
@@ -84,7 +87,7 @@ const Register = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.password.length < 6) return err(t("register.errors.password_too_short"));
+    if (form.password.length < MOT_DE_PASSE_MIN) return err(t("register.errors.password_too_short"));
     if (form.password !== form.confirmPassword) return err(t("register.errors.passwords_dont_match"));
     if (!role || !typeEntite) return err(t("register.errors.qualite_required"));
     if (absente ? !nouvelle.entiteNom.trim() : !entite) return err(absente ? t("register.errors.entite_nom_required") : t("register.errors.entite_required"));
@@ -315,12 +318,12 @@ const Register = () => {
                 {form.confirmPassword && form.password !== form.confirmPassword && (
                   <p className="text-xs text-destructive">{t("register.errors.passwords_dont_match")}</p>
                 )}
-                {form.confirmPassword && form.password === form.confirmPassword && form.password.length >= 6 && (
+                {form.confirmPassword && form.password === form.confirmPassword && form.password.length >= MOT_DE_PASSE_MIN && (
                   <p className="flex items-center gap-1 text-xs text-primary"><Check className="h-3 w-3" />{t("register.passwords_match")}</p>
                 )}
               </div>
             </div>
-            {form.password && form.password.length < 6 && (
+            {form.password && form.password.length < MOT_DE_PASSE_MIN && (
               <p className="text-xs text-muted-foreground">{t("register.errors.password_too_short")}</p>
             )}
           </section>

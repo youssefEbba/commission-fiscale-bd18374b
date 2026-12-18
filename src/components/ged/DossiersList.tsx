@@ -186,7 +186,7 @@ const DossiersList = () => {
                         <p className="font-semibold text-foreground">{dossier.reference}</p>
                         <p className="text-xs text-muted-foreground">
                           {t("ged:dossiers.created_on", { date: formatDate(dossier.dateCreation) })}
-                          {dossier.certificatId && ` • ${t("ged:dossiers.certificat_short")}`}
+                          {dossier.certificatId && ` • ${t(["OUVERT", "MODIFIE", "CLOTURE"].includes(dossier.certificatStatut || "") ? "ged:dossiers.certificat_short" : "ged:dossiers.mise_en_place_en_cours")}`}
                         </p>
                       </div>
                     </div>
@@ -304,8 +304,8 @@ const DossierDetail = ({ dossier, enrichment, isLoading, onBack }: DossierDetail
               <CardTitle className="text-xl">{dossier.reference}</CardTitle>
               <p className="text-sm text-muted-foreground">
                 {t("ged:dossiers.created_on", { date: formatDate(dossier.dateCreation) })}
-                {dossier.certificatId && ` • ${t("ged:dossiers.certificat_short")}`}
-                {` • ${t("ged:dossiers.correction_short", { ref: dossier.demandeCorrectionNumero || "—" })}`}
+                {dossier.certificatId && ` • ${t(["OUVERT", "MODIFIE", "CLOTURE"].includes(dossier.certificatStatut || "") ? "ged:dossiers.certificat_short" : "ged:dossiers.mise_en_place_en_cours")}`}
+                {` • ${t("ged:dossiers.correction_short", { ref: dossier.demandeCorrectionReference || dossier.demandeCorrectionNumero || "—" })}`}
               </p>
             </div>
           </div>

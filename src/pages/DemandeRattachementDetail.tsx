@@ -77,6 +77,11 @@ export default function DemandeRattachementDetail() {
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" size="sm" onClick={smartBack}><ArrowLeft className="h-4 w-4 me-1 rtl:rotate-180" />{t("detail.back")}</Button>
           <h1 className="text-xl font-bold text-foreground">{t("detail.title")} <span dir="ltr">{d.reference || "—"}</span></h1>
+          {d.nifDejaEnregistre && (
+            <div role="alert" className="mt-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+              {t("detail.nif_deja_enregistre")}
+            </div>
+          )}
           <Badge variant={statutVariant(d.statut)}>{t(`statut.${d.statut}`)}</Badge>
         </div>
 

@@ -283,7 +283,8 @@
       "marche_montant_ttc": "مبلغ العقد شامل الرسوم",
       "marche_devise": "العملة",
       "marche_linked": "تم إنشاء العقد وربطه بطلب التصحيح",
-      "marche_montant_credit": "مبلغ الاعتماد الضريبي"
+      "marche_montant_credit": "مبلغ الاعتماد الضريبي",
+      "locked_suffix_ouvert": " (الاعتماد مفتوح مسبقاً)"
     },
     "edit": {
       "title_draft": "تعديل المسودة {{ref}}",

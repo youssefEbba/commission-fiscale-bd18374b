@@ -64,6 +64,8 @@ import {
   chequeAttendu, peutSaisirQuittancesTresor,
 } from "@/lib/utilisationCircuit";
 import { displayRef } from "@/lib/displayRef";
+import { ReferenceDepotLigne } from "@/components/common/ReferenceDepotLigne";
+import { chequeInferieurAPayer, typePieceReponse } from "@/lib/recette1812";
 
 // Statuts où le certificat d'utilisation peut déjà être émis (CERTIFICAT_EMIS, ou ancien ordre : émis avant le débit).
 const CU_POST_EMISSION: string[] = ["CERTIFICAT_EMIS", "ENVOYEE_AU_TRESOR", "QUITTANCES_ENREGISTREES", "QUITTANCE_DGI_ENREGISTREE", "LIQUIDEE", "APUREE"];
@@ -128,6 +130,9 @@ const UtilisationDetail = () => {
   const [cuEtat, setCuEtat] = useState<Awaited<ReturnType<typeof utilisationCreditApi.getCertificatUtilisationEtat>> | null>(null);
   const [cuSignOpen, setCuSignOpen] = useState(false);
   const [montantsOpen, setMontantsOpen] = useState(false);
+  const [rejetDefOpen, setRejetDefOpen] = useState(false);
+  const [rejetDefMotif, setRejetDefMotif] = useState("");
+  const [responseFileType, setResponseFileType] = useState("");
   const [cuAdminOpen, setCuAdminOpen] = useState(false);
   const [cuAdminMotif, setCuAdminMotif] = useState("");
   const [cuAdminFile, setCuAdminFile] = useState<File | null>(null);
@@ -233,10 +238,10 @@ const UtilisationDetail = () => {
 
   useEffect(() => { if (id) fetchAll(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [id]);
 
-  const handleStatut = async (statut: UtilisationStatut) => {
+  const handleStatut = async (statut: UtilisationStatut, motif?: string) => {
     setActionLoading(true);
     try {
-      await utilisationCreditApi.updateStatut(utilId, statut);
+      await utilisationCreditApi.updateStatut(utilId, statut, motif);
       toast({ title: tSuccess(), description: t("utilisations:toast.statut_updated", { label: tStatutUtilisation(statut) }) });
       setConfirmGeste(null);
       fetchAll();
@@ -302,6 +307,7 @@ const UtilisationDetail = () => {
 
   const handleSaisirCheque = async () => {
     if (!chequeForm.banqueNom.trim() || !chequeForm.numeroCheque.trim() || !chequeForm.montantCheque) return;
+    if (chequeInferieurAPayer(chequeForm.montantCheque, u?.totalAPayer)) return;
     if (!chequeFile) {
       toast({ title: t("utilisations:toast.scan_required_title"), description: t("utilisations:toast.scan_required_desc"), variant: "destructive" });
       return;
@@ -544,7 +550,8 @@ const UtilisationDetail = () => {
           await utilisationCreditApi.postRejetTempResponse(respondDecision.id, msg, file, dt);
         }
       } else if (responseFile) {
-        await utilisationCreditApi.postRejetTempResponse(respondDecision.id, responseMsg.trim() || t("utilisations:respond_dialog.default_doc_msg"), responseFile);
+        const type = typePieceReponse(respondDecision.documentsDemandes, responseFileType);
+        await utilisationCreditApi.postRejetTempResponse(respondDecision.id, responseMsg.trim() || t("utilisations:respond_dialog.default_doc_msg"), responseFile, type);
       }
       toast({
         title: tSuccess(),
@@ -669,6 +676,7 @@ const UtilisationDetail = () => {
                 ? t("utilisations:detail.header.title_douane", { ref: displayRef(u) })
                 : t("utilisations:detail.header.title_tva", { ref: displayRef(u) })}
             </h1>
+            <ReferenceDepotLigne dossier={u} />
             <p className="text-muted-foreground text-sm mt-1">
               {t("utilisations:detail.header.credit_label")}{" "}<CreditLink id={u.certificatCreditId} reference={u.certificatReference || cert?.reference} numero={u.certificatNumero || cert?.numero} />
               {u.entrepriseNom && <> — {t("utilisations:detail.header.subtitle_company", { name: u.entrepriseNom })}</>}
@@ -723,6 +731,16 @@ const UtilisationDetail = () => {
         )}
 
         {peutVoirRecu(role, u.statut) && <RecuDepotCard documents={docs} modele={recuUtilisation(u, { regenerated: true })} />}
+
+        {u.statut === "REJETEE" && (u.motifRejet || u.dateRejet) && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm flex items-start gap-3" role="status">
+            <XCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-foreground">{u.dateRejet ? t("utilisations:rejet_definitif.rejetee_le", { date: formatDate(u.dateRejet) }) : t("utilisations:rejet_definitif.rejetee")}</p>
+              {u.motifRejet && <p className="text-muted-foreground mt-0.5 whitespace-pre-wrap">{u.motifRejet}</p>}
+            </div>
+          </div>
+        )}
 
         {/* KPIs — 4 cartes harmonisées */}
         {(() => {
@@ -1386,7 +1404,7 @@ const UtilisationDetail = () => {
                 )}
                 {canDGTCPApurer && <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setShowApur(true)}><CircleDollarSign className="h-4 w-4 me-2" /> {t("utilisations:actions.proceder_apurement")}</Button>}
                 {canRejetTemp && <Button variant="outline" className="text-amber-600 border-amber-300" onClick={() => { setShowRejet(true); setRejetMotif(""); setRejetDocs([]); }}><AlertTriangle className="h-4 w-4 me-1" /> {t("utilisations:actions.rejet_temp")}</Button>}
-                {canReject && <Button variant="destructive" onClick={() => handleStatut("REJETEE")} disabled={actionLoading}><XCircle className="h-4 w-4 me-2" /> {t("utilisations:actions.rejeter_definitivement")}</Button>}
+                {canReject && <Button variant="destructive" onClick={() => { setRejetDefMotif(""); setRejetDefOpen(true); }} disabled={actionLoading}><XCircle className="h-4 w-4 me-2" /> {t("utilisations:actions.rejeter_definitivement")}</Button>}
               </div>
               {canDGTCPLiquider && (
                 <p className="text-xs text-muted-foreground mt-3">
@@ -1454,6 +1472,24 @@ const UtilisationDetail = () => {
       </div>
 
 
+
+      {/* Rejet définitif : motif obligatoire (400 serveur sinon). */}
+      <Dialog open={rejetDefOpen} onOpenChange={(o) => { if (!actionLoading) setRejetDefOpen(o); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>{t("utilisations:rejet_definitif.title", { ref: displayRef(u) })}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{t("utilisations:rejet_definitif.description")}</p>
+          <div className="space-y-1.5">
+            <Label htmlFor="rejet-def-motif">{t("utilisations:rejet_definitif.motif")} *</Label>
+            <Textarea id="rejet-def-motif" rows={3} value={rejetDefMotif} onChange={(e) => setRejetDefMotif(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRejetDefOpen(false)} disabled={actionLoading}>{t("common:actions.cancel")}</Button>
+            <Button variant="destructive" disabled={actionLoading || !rejetDefMotif.trim()} onClick={async () => { await handleStatut("REJETEE", rejetDefMotif.trim()); setRejetDefOpen(false); }}>
+              {actionLoading && <Loader2 className="h-4 w-4 animate-spin me-2" />} {t("utilisations:rejet_definitif.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Correction des montants par le Président, avant l'émission (crédit déjà débité) */}
       {montantsOpen && (
@@ -1657,7 +1693,12 @@ const UtilisationDetail = () => {
             <div className="grid grid-cols-2 gap-3">
               <div className="col-span-2"><Label>{t("utilisations:cheque_dialog.banque_label")} *</Label><Input value={chequeForm.banqueNom} onChange={e => setChequeForm(p => ({ ...p, banqueNom: e.target.value }))} placeholder={t("utilisations:cheque_dialog.banque_placeholder")} /></div>
               <div><Label>{t("utilisations:cheque_dialog.numero_label")} *</Label><Input value={chequeForm.numeroCheque} onChange={e => setChequeForm(p => ({ ...p, numeroCheque: e.target.value }))} placeholder={t("utilisations:cheque_dialog.numero_placeholder")} /></div>
-              <div><Label>{t("utilisations:cheque_dialog.montant_label")} *</Label><Input type="number" min="0" step="0.01" value={chequeForm.montantCheque} onChange={e => setChequeForm(p => ({ ...p, montantCheque: e.target.value }))} /></div>
+              <div>
+                <Label>{t("utilisations:cheque_dialog.montant_label")} *</Label>
+                <Input type="number" min="0" step="0.01" value={chequeForm.montantCheque} onChange={e => setChequeForm(p => ({ ...p, montantCheque: e.target.value }))} />
+                {u.totalAPayer != null && <p className="text-xs text-muted-foreground mt-1">{t("utilisations:cheque_dialog.a_payer", { montant: fmtAmt(u.totalAPayer) })}</p>}
+                {chequeInferieurAPayer(chequeForm.montantCheque, u.totalAPayer) && <p role="alert" className="text-xs text-destructive mt-1">{t("utilisations:cheque_dialog.inferieur", { montant: fmtAmt(u.totalAPayer) })}</p>}
+              </div>
               <div className="col-span-2"><Label>{t("utilisations:cheque_dialog.date_label")}</Label><Input type="date" value={chequeForm.dateCheque} onChange={e => setChequeForm(p => ({ ...p, dateCheque: e.target.value }))} /></div>
               <div className="col-span-2">
                 <Label>{t("utilisations:cheque_dialog.upload.label")} * <span className="text-xs text-muted-foreground">{t("utilisations:cheque_dialog.upload.hint")}</span></Label>
@@ -1668,7 +1709,7 @@ const UtilisationDetail = () => {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setShowCheque(false); setChequeFile(null); }}>{t("utilisations:cheque_dialog.cancel")}</Button>
-            <Button className="bg-indigo-600 hover:bg-indigo-700" disabled={chequeLoading || !chequeForm.banqueNom.trim() || !chequeForm.numeroCheque.trim() || !chequeForm.montantCheque || !chequeFile} onClick={handleSaisirCheque}>
+            <Button className="bg-indigo-600 hover:bg-indigo-700" disabled={chequeLoading || !chequeForm.banqueNom.trim() || !chequeForm.numeroCheque.trim() || !chequeForm.montantCheque || !chequeFile || chequeInferieurAPayer(chequeForm.montantCheque, u.totalAPayer)} onClick={handleSaisirCheque}>
               {chequeLoading && <Loader2 className="h-4 w-4 animate-spin me-2" />} {t("utilisations:cheque_dialog.confirm")}
             </Button>
           </DialogFooter>
@@ -1962,7 +2003,20 @@ const UtilisationDetail = () => {
             {!respondWithUpload && (
               <div>
                 <Label className="text-sm">{t("utilisations:respond_dialog.joindre_optional")}</Label>
-                <Input type="file" className="mt-1" onChange={e => setResponseFile(e.target.files?.[0] || null)} accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
+                <Input type="file" className="mt-1" onChange={e => { setResponseFile(e.target.files?.[0] || null); setResponseFileType(""); }} accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png" />
+                {responseFile && (respondDecision?.documentsDemandes?.length ?? 0) > 1 && (
+                  <div className="mt-2 space-y-1">
+                    <Label className="text-sm">{t("utilisations:respond_dialog.type_piece")} *</Label>
+                    <Select value={responseFileType} onValueChange={setResponseFileType}>
+                      <SelectTrigger><SelectValue placeholder={t("utilisations:respond_dialog.type_piece_placeholder")} /></SelectTrigger>
+                      <SelectContent>
+                        {(respondDecision?.documentsDemandes || []).map((dt) => (
+                          <SelectItem key={dt} value={dt}>{tTypeDocument(dt) || dt.replace(/_/g, " ")}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 {responseFile && (
                   <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                     <FileText className="h-3 w-3" /> {responseFile.name}
@@ -1973,7 +2027,7 @@ const UtilisationDetail = () => {
             <DialogFooter>
               <Button variant="outline" onClick={() => { setRespondDecision(null); setRespondWithUpload(false); setResponseFile(null); setResponseFiles({}); }}>{t("utilisations:respond_dialog.cancel")}</Button>
               <Button
-                disabled={responding || (!responseMsg.trim() && !responseFile && Object.keys(responseFiles).length === 0) || (respondWithUpload && respondDecision?.documentsDemandes?.length ? Object.keys(responseFiles).length === 0 : false)}
+                disabled={(!respondWithUpload && !!responseFile && (respondDecision?.documentsDemandes?.length ?? 0) > 1 && !responseFileType) || responding || (!responseMsg.trim() && !responseFile && Object.keys(responseFiles).length === 0) || (respondWithUpload && respondDecision?.documentsDemandes?.length ? Object.keys(responseFiles).length === 0 : false)}
                 onClick={handleRespondRejet}
               >
                 {responding && <Loader2 className="h-4 w-4 animate-spin me-2" />}

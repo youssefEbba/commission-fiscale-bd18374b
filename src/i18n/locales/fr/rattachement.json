@@ -87,7 +87,8 @@
     "toast_approved": "Demande approuvée — compte créé",
     "toast_refused": "Demande refusée",
     "motif_refus": "Motif du refus",
-    "decided_on": "Décision du {{date}}"
+    "decided_on": "Décision du {{date}}",
+    "nif_deja_enregistre": "Ce NIF appartient déjà à une entreprise enregistrée : l'approbation échouera."
   },
   "entites": {
     "entreprises_title": "Entreprises",

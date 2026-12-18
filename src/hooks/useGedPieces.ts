@@ -12,6 +12,8 @@ export interface GedPieceOption {
   obligatoire: boolean;
   /** Formats acceptés par le serveur pour cette pièce. */
   typesAutorises: FormatFichier[];
+  /** Pièce que le demandeur dépose lui-même (faux : préparée par l'administration). */
+  deposable: boolean;
 }
 
 export function toGedPieceOptions(reqs: DocumentRequirementDto[]): GedPieceOption[] {
@@ -24,7 +26,7 @@ export function toGedPieceOptions(reqs: DocumentRequirementDto[]): GedPieceOptio
       seen.add(code);
       const enumLabel = tTypeDocument(code);
       const label = r.libelle?.trim() || (enumLabel && enumLabel !== "—" ? enumLabel : code);
-      return [{ code, label, obligatoire: r.obligatoire === true, typesAutorises: r.typesAutorises ?? [] }];
+      return [{ code, label, obligatoire: r.obligatoire === true, typesAutorises: r.typesAutorises ?? [], deposable: r.deposableParLeDemandeur !== false }];
     });
 }
 

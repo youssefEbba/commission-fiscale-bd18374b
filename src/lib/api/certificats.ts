@@ -48,6 +48,12 @@ export const certificatCreditApi = {
    * Circuit « Trésor » : la DGTCP ouvre le crédit et transmet au Président le certificat qu'elle a
    * généré (version à signer, jamais montrée à l'entreprise).
    */
+  /**
+   * Attribue le numéro du crédit (`52/2026`, le suivant de l'année) avant l'ouverture : DGTCP
+   * (`mise_en_place.dgtcp.open_credit`) ou administrateur. Idempotent ; mêmes conditions que l'ouverture.
+   */
+  attribuerNumero: (id: number) =>
+    apiFetch<CertificatCreditDto>(`/certificats-credit/${id}/numero`, { method: "POST" }),
   transmettrePresident: (id: number, file: File) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -273,10 +279,17 @@ export interface UtilisationCreditDto {
   id: number;
   /** Référence lisible (`DU-NNNN-MM-AAAA`). */
   reference?: string;
+  /** Référence de dépôt remplacée par le numéro final (ex. DU-…), `null` sinon. */
+  referenceDepot?: string | null;
+  /** Rang de l'utilisation dans son crédit (UT 3/52/2026) ; absent pour un brouillon. */
+  rangCredit?: number | null;
   certificatCreditId: number;
   type?: UtilisationType;
   montant?: number;
   statut: UtilisationStatut;
+  /** Rejet définitif : motif et date (visibles aussi par l'entreprise). */
+  motifRejet?: string | null;
+  dateRejet?: string | null;
   /** Date de la demande d'utilisation (le serveur n'envoie pas de `dateCreation`). */
   dateDemande?: string;
   /** @deprecated absent du serveur — utiliser `dateDemande`. */

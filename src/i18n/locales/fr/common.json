@@ -329,5 +329,8 @@
       "echec": "Échec de la correction",
       "echec_texte": "La correction n'a pas pu être appliquée. Aucune modification n'a été enregistrée."
     }
+  },
+  "numerotation": {
+    "reference_depot": "Référence de dépôt : {{ref}}"
   }
 }

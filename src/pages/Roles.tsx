@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
-import { ROLE_OPTIONS, ROLE_LABELS, permissionApi, PermissionDto } from "@/lib/api";
+import { ROLE_OPTIONS, ROLE_LABELS, permissionApi, PermissionDto, formatApiErrorMessage } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Shield, Loader2, Check, X, Search } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,10 +10,23 @@ import { useToast } from "@/hooks/use-toast";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 const Roles = () => {
   const { toast } = useToast();
   const [selectedRole, setSelectedRole] = useState<string>(ROLE_OPTIONS[0].value);
+  /** Rôles du serveur (GET /admin/permissions/roles) ; repli sur la liste fixe (dont Sous-traitant et Commission relais). */
+  const [roles, setRoles] = useState<{ value: string; label: string }[]>(() => ROLE_OPTIONS.map((r) => ({ value: r.value, label: r.label })));
+  /** Droit à attribuer ou retirer, en attente de confirmation. */
+  const [pendingToggle, setPendingToggle] = useState<{ code: string; checked: boolean } | null>(null);
+
+  useEffect(() => {
+    permissionApi.listRoles()
+      .then((codes) => {
+        if (Array.isArray(codes) && codes.length) setRoles(codes.map((c) => ({ value: c, label: ROLE_LABELS[c] || c })));
+      })
+      .catch(() => { /* liste fixe */ });
+  }, []);
   const [allPermissions, setAllPermissions] = useState<PermissionDto[]>([]);
   const [rolePermissions, setRolePermissions] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -30,7 +43,7 @@ const Roles = () => {
       setAllPermissions(all);
       setRolePermissions(new Set(byRole.map((p) => p.code)));
     } catch (e: any) {
-      toast({ title: "Erreur", description: e.message, variant: "destructive" });
+      toast({ title: "Erreur", description: formatApiErrorMessage(e), variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -56,7 +69,7 @@ const Roles = () => {
       }
       toast({ title: checked ? "Permission attribuée" : "Permission révoquée" });
     } catch (e: any) {
-      toast({ title: "Erreur", description: e.message, variant: "destructive" });
+      toast({ title: "Erreur", description: formatApiErrorMessage(e), variant: "destructive" });
     } finally {
       setToggling(null);
     }
@@ -104,7 +117,7 @@ const Roles = () => {
             </CardHeader>
             <CardContent className="p-0">
               <div className="space-y-0.5 px-2 pb-3">
-                {ROLE_OPTIONS.map((role) => {
+                {roles.map((role) => {
                   const active = selectedRole === role.value;
                   return (
                     <button
@@ -188,7 +201,7 @@ const Roles = () => {
                                     ) : (
                                       <Checkbox
                                         checked={checked}
-                                        onCheckedChange={(v) => handleToggle(perm.code, !!v)}
+                                        onCheckedChange={(v) => setPendingToggle({ code: perm.code, checked: !!v })}
                                       />
                                     )}
                                   </TableCell>
@@ -214,6 +227,25 @@ const Roles = () => {
           </Card>
         </div>
       </div>
+      <AlertDialog open={pendingToggle !== null} onOpenChange={(o) => { if (!o) setPendingToggle(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pendingToggle?.checked ? "Attribuer ce droit ?" : "Retirer ce droit ?"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingToggle?.checked ? "Le rôle " : "Le rôle "}
+              <strong>{roles.find((r) => r.value === selectedRole)?.label || selectedRole}</strong>
+              {pendingToggle?.checked ? " obtiendra le droit " : " perdra le droit "}
+              <code className="text-xs">{pendingToggle?.code}</code>. Le changement s'applique à tous les comptes de ce rôle.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const p = pendingToggle; setPendingToggle(null); if (p) void handleToggle(p.code, p.checked); }}>
+              {pendingToggle?.checked ? "Attribuer" : "Retirer"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 };

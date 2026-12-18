@@ -78,7 +78,7 @@
     "numero_required": "رقم الإسناد *",
     "numero_placeholder": "MARC-2026-001",
     "intitule": "عنوان الصفقة",
-    "intitule_hint": "(اختياري، 500 حرف كحد أقصى)",
+    "intitule_hint": "(500 حرف كحد أقصى)",
     "intitule_placeholder": "مثال: بناء مدرسة...",
     "montant_required": "مبلغ العقد دون الرسوم *",
     "montant_placeholder": "المبلغ بالأوقية",
@@ -87,7 +87,8 @@
       "numero_required": "رقم الصفقة مطلوب",
       "montant_required": "مبلغ العقد دون الرسوم مطلوب",
       "submit_failed": "فشلت العملية",
-      "convention_required": "اختر اتفاقية واحدة على الأقل"
+      "convention_required": "اختر اتفاقية واحدة على الأقل",
+      "intitule_required": "العنوان إلزامي"
     },
     "montant_ttc": "مبلغ العقد شامل الضريبة",
     "devise": "العملة",

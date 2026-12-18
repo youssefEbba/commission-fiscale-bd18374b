@@ -32,6 +32,7 @@ import {
 import { RecuDepotCard } from "@/components/documents/RecuDepotCard";
 import { peutVoirRecu } from "@/lib/recuDepot";
 import { recuAvenant } from "@/lib/recuDepotPdf";
+import { tTypeDocument } from "@/i18n/enums";
 
 type Geste = "prise_en_charge" | "validation" | "rejet" | "retrait";
 
@@ -63,8 +64,11 @@ const AvenantDetail = () => {
   const ged = useGedPieces("MODIFICATION_CI", { depot: true });
   const gedTout = useGedPieces("MODIFICATION_CI");
   const piecesCommission = avenantPiecesCommission(gedTout.options, ged.options);
+  // Libellé GED, sinon celui du référentiel des documents (ex. RECU_DEPOT) : jamais le code brut.
   const labelOfPiece = (code: string) =>
-    ged.options.find((o) => o.code === code)?.label ?? gedTout.labelOf(code);
+    ged.options.find((o) => o.code === code)?.label
+      ?? gedTout.options.find((o) => o.code === code)?.label
+      ?? (tTypeDocument(code) || code);
   const ref = avenant?.numero || "—";
   usePageTitle("modifications:detail.title", { ref: ref || "—" });
 

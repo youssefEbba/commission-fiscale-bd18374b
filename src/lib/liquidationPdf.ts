@@ -8,7 +8,7 @@ import autoTable from "jspdf-autotable";
 import { entrepriseApi, marcheApi, type UtilisationCreditDto, type CertificatCreditDto, type EntrepriseDto, type MarcheDto } from "@/lib/api";
 import { montantCiADeduire } from "@/lib/utilisationCloture";
 import { joinNumeros, numerosDeclaration } from "@/lib/utilisationNumeros";
-import { mentionModificationPresident } from "@/lib/utilisationCircuit";
+import { ajustementAnnexePresident, mentionModificationPresident } from "@/lib/utilisationCircuit";
 import { ecrireModele, filigraneApercu, texteAjuste, textesPour, type OptionsTextes } from "@/lib/documentTextes";
 
 /** Options des certificats d'utilisation : aperçu de l'écran d'édition des textes compris. */
@@ -228,21 +228,28 @@ export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: Cert
   doc.setFont(PDF_FONT, "bold").setFontSize(12);
   texteAjuste(doc, tx.texte("utilisation_douane.titre_annexe"), W / 2, 50, W - 2 * M, { align: "center" });
   const lignes = u.lignes || [];
+  // Montant ramené par le Président : ligne d'ajustement et totaux sur les montants corrigés.
+  const ajust = ajustementAnnexePresident(u);
+  const mentionAnnexe = ajust ? mentionModificationPresident(u, ajust.totalCorrige, fmt) : null;
+  const totalLignes = lignes.reduce((s, l) => s + (Number(l.valeur) || 0), 0) + (ajust?.ajustement ?? 0);
   autoTable(doc, {
     startY: 70,
     head: [["Code", "Libellé", "Type", "Valeur (MRU)", "Affectation"]],
-    body: lignes.map((l) => [
-      l.code,
-      l.libelle,
-      l.type ?? "",
-      fmt(l.valeur),
-      (Number(l.valeur) || 0) === 0
-        ? "Non requis"
-        : l.affectation === "AU_CI" ? "AU CI" : l.affectation === "A_PAYER" ? "À PAYER" : "—",
-    ]),
+    body: [
+      ...lignes.map((l) => [
+        l.code,
+        l.libelle,
+        l.type ?? "",
+        fmt(l.valeur),
+        (Number(l.valeur) || 0) === 0
+          ? "Non requis"
+          : l.affectation === "AU_CI" ? "AU CI" : l.affectation === "A_PAYER" ? "À PAYER" : "—",
+      ]),
+      ...(ajust ? [["", mentionAnnexe || "Ajustement décidé par le Président", "AJUSTEMENT", fmt(ajust.ajustement), "AU CI"]] : []),
+    ],
     foot: [[
       { content: "Totaux", colSpan: 3, styles: { halign: "right", fontStyle: "bold" } },
-      { content: fmt(lignes.reduce((s, l) => s + (Number(l.valeur) || 0), 0)), styles: { halign: "right", fontStyle: "bold" } },
+      { content: fmt(totalLignes), styles: { halign: "right", fontStyle: "bold" } },
       { content: `CI: ${fmt(u.totalPrisEnCharge)}  |  À payer: ${fmt(u.totalAPayer)}`, styles: { fontStyle: "bold" } },
     ]],
     headStyles: { fillColor: [22, 101, 52] },
@@ -259,6 +266,6 @@ export async function generateLiquidationPdf(u: UtilisationCreditDto, cert: Cert
     await drawVerificationQr(doc, u.numeroCertificatUtilisation, W - M - q, H - q - 40, q, 7);
   }
   if (opts.apercu) filigraneApercu(doc);
-  if (opts.save !== false) doc.save(`utilisation-credit-impot-${u.certificatReference || u.id}.pdf`);
+  if (opts.save !== false) doc.save(`utilisation-credit-impot-${(u.reference || u.certificatReference || "utilisation").replace(/[^a-z0-9_-]/gi, "_")}.pdf`);
   return doc.output("blob");
 }

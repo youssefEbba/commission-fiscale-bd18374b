@@ -243,3 +243,18 @@ export function montantQuittanceDgiInitial(
   const tva = u.montantTVAInterieure ?? u.montant;
   return tva != null ? String(tva) : "";
 }
+
+/**
+ * Annexe du certificat d'utilisation (douane) après correction du Président : les lignes du bulletin
+ * restent celles de la DGD ; une ligne d'ajustement ramène le total pris en charge au montant corrigé.
+ * `null` sans correction ou sans écart.
+ */
+export function ajustementAnnexePresident(
+  u: Pick<UtilisationCreditDto, "montantImputeAvantModification" | "totalPrisEnCharge" | "lignes">,
+): { ajustement: number; totalCorrige: number } | null {
+  if (u.montantImputeAvantModification == null || u.totalPrisEnCharge == null) return null;
+  const auCi = (u.lignes || []).filter((l) => l.affectation === "AU_CI").reduce((s, l) => s + (Number(l.valeur) || 0), 0);
+  const totalCorrige = Number(u.totalPrisEnCharge);
+  const ajustement = Math.round((totalCorrige - auCi) * 100) / 100;
+  return Math.abs(ajustement) < 0.005 ? null : { ajustement, totalCorrige };
+}

@@ -32,7 +32,9 @@ export const utilisationCreditApi = {
   soumettre: (id: number) => apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/soumettre`, { method: "POST" }),
   /** Suppression définitive — réservée au statut BROUILLON. */
   remove: (id: number) => apiFetch<void>(`/utilisations-credit/${id}`, { method: "DELETE" }),
-  updateStatut: (id: number, statut: UtilisationStatut) => apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/statut?statut=${statut}`, { method: "PATCH" }),
+  /** `motif` obligatoire pour REJETEE (400 serveur sinon). */
+  updateStatut: (id: number, statut: UtilisationStatut, motif?: string) =>
+    apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/statut?statut=${statut}${motif ? `&motif=${encodeURIComponent(motif)}` : ""}`, { method: "PATCH" }),
   /** Visa DGD — annotation (AU_CI / A_PAYER) de chaque ligne + visa (statut → VISE). multipart/form-data avec scan optionnel du bulletin annoté. */
   visaDgd: (id: number, decisions: DecisionLigneRequest[], file?: File | null) => {
     const fd = new FormData();

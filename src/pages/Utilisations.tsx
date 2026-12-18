@@ -54,6 +54,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { isAEmettre } from "@/lib/utilisationCircuit";
 import { displayRef } from "@/lib/displayRef";
 import { VALEUR_TAXE_VIDE, lignesTaxesPourEnvoi } from "@/lib/lignesTaxes";
+import { correspondReference } from "@/lib/numerotation";
+import { creditSousTraite } from "@/lib/recette1812";
 
 
 const STATUT_COLORS = UTILISATION_STATUT_COLORS;
@@ -123,6 +125,8 @@ const Utilisations = () => {
   // GED requirements + create-time document uploads
   const [gedRequirements, setGedRequirements] = useState<DocumentRequirementDto[]>([]);
   const [createDocFiles, setCreateDocFiles] = useState<Record<string, File>>({});
+  /** Codes des pièces actives du dossier en cours de modification. */
+  const [existingDocCodes, setExistingDocCodes] = useState<Set<string>>(new Set());
 
   // REJET_TEMP dialog state
   const [showRejetTemp, setShowRejetTemp] = useState<UtilisationCreditDto | null>(null);
@@ -258,9 +262,8 @@ const Utilisations = () => {
   const loadCertificatsAndRequirements = async () => {
     try {
       const [certs, extReqs, intReqs] = await Promise.all([
-        role === "ENTREPRISE" && (user as any)?.entrepriseId
-          ? certificatCreditApi.getByEntreprise((user as any).entrepriseId)
-          : certificatCreditApi.getAll(),
+        // Entreprise : le serveur inclut les crédits où elle est sous-traitante autorisée.
+        certificatCreditApi.getAll(),
         documentRequirementApi.getByProcessus("UTILISATION_CI_EXTERIEUR", { depot: true }).catch(() => []),
         documentRequirementApi.getByProcessus("UTILISATION_CI_INTERIEUR", { depot: true }).catch(() => []),
       ]);
@@ -301,6 +304,7 @@ const Utilisations = () => {
 
   const openCreate = async () => {
     setEditingId(null);
+    setExistingDocCodes(new Set());
     setCreateType("DOUANIER");
     const taxes = await loadReferentielTaxes();
     setForm({
@@ -336,6 +340,10 @@ const Utilisations = () => {
       numeroDecompte: u.numeroDecompte,
     });
     setCreateDocFiles({});
+    setExistingDocCodes(new Set());
+    utilisationCreditApi.getDocuments(u.id)
+      .then((docs) => setExistingDocCodes(new Set(docs.filter((d) => d.actif !== false).map((d) => (d.codeDocument ?? d.type) as string))))
+      .catch(() => setExistingDocCodes(new Set()));
     await loadCertificatsAndRequirements();
     setShowCreate(true);
   };
@@ -385,8 +393,9 @@ const Utilisations = () => {
   };
 
   /** Pièces obligatoires encore manquantes (libellés), dans l'ordre d'affichage. */
+  // En modification, une pièce déjà déposée (version active) n'est plus « manquante ».
   const getMissingObligatoryDocs = (): DepotRow[] =>
-    getDepotRows().filter((r) => r.obligatoire && !createDocFiles[r.key]);
+    getDepotRows().filter((r) => r.obligatoire && !createDocFiles[r.key] && !(r.code && existingDocCodes.has(r.code)));
 
   const errorTitle = () => t("common:errors.title", { defaultValue: "Erreur" });
 
@@ -635,7 +644,7 @@ const Utilisations = () => {
       (u.entrepriseNom || "").toLowerCase().includes(search.toLowerCase()) ||
       (u.certificatTitulaireRaisonSociale || "").toLowerCase().includes(search.toLowerCase()) ||
       [...numerosDeclaration(u), ...numerosFacture(u)].some((n) => n.toLowerCase().includes(search.toLowerCase())) ||
-      (u.reference || "").toLowerCase().includes(search.toLowerCase());
+      correspondReference(u, search);
     const matchStatut = filterStatut === "ALL" || u.statut === filterStatut ||
       (filterStatut === "A_EMETTRE" && isAEmettre(u)) ||
       (filterStatut === "A_CONTROLER" && isUtilisationAControler(u));
@@ -894,7 +903,7 @@ const Utilisations = () => {
                 {t("utilisations:create.type_immutable_hint")}
               </p>
             )}
-            {editingId != null && editingStatut === "INCOMPLETE" && (
+            {editingId != null && editingStatut === "INCOMPLETE" && createType === "DOUANIER" && (
               <div role="alert" className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <p className="font-semibold">{t("utilisations:correction_rejet.warning_title")}</p>
                 <p className="mt-1">{t("utilisations:correction_rejet.warning_body")}</p>
@@ -915,7 +924,7 @@ const Utilisations = () => {
                     const blockedDouane = createType === "DOUANIER" && transferredCertIds.has(c.id);
                     return {
                       value: String(c.id),
-                      label: `${c.reference || c.numero || "—"} — ${c.entrepriseRaisonSociale || c.entrepriseNom || ""}${blockedDouane ? ` ${t("utilisations:create.certificat_blocked_suffix")}` : ""}`,
+                      label: `${c.reference || c.numero || "—"} — ${c.entrepriseRaisonSociale || c.entrepriseNom || ""}${creditSousTraite(c, (user as any)?.entrepriseId) ? ` ${t("utilisations:create.sous_traitant_suffix")}` : ""}${blockedDouane ? ` ${t("utilisations:create.certificat_blocked_suffix")}` : ""}`,
                       keywords: `${c.reference || ""} ${c.numero || ""} ${c.entrepriseRaisonSociale || ""} ${c.entrepriseNom || ""}`,
                       disabled: blockedDouane,
                     };

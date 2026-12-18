@@ -45,6 +45,7 @@ import { displayRef } from "@/lib/displayRef";
 import { requiredVisasCorrection, firstVisaRoleCorrection, resolveCredits } from "@/lib/visas";
 import { generateAdoptionLetterPdf, downloadBlob } from "@/lib/adoptionLetterPdf";
 import { trackDocumentTask } from "@/lib/openDocument";
+import { correspondReference } from "@/lib/numerotation";
 
 const STATUT_COLORS = DEMANDE_STATUT_COLORS;
 
@@ -139,6 +140,8 @@ const Demandes = () => {
   };
 
   const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+  /** Correction issue d'un avenant : confirmation avant la soumission (ses pièces sont reprises). */
+  const [confirmSoumettre, setConfirmSoumettre] = useState<DemandeCorrectionDto | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectMotif, setRejectMotif] = useState("");
@@ -362,13 +365,29 @@ const Demandes = () => {
     }
   };
 
+  const soumettreBrouillon = async (d: DemandeCorrectionDto) => {
+    setActionLoading(d.id);
+    try {
+      const outcome = await submitIfDraft(d, () => demandeCorrectionApi.soumettre(d.id));
+      const draftMessage = draftOutcomeMessage(outcome, t, tTypeDocument);
+      // Reçu de dépôt à partir du DTO renvoyé par la soumission (date de dépôt = soumission).
+      const soumise = soumisDepuis(outcome);
+      if (soumise) void emettreRecuDepot(recuCibles.correction(soumise, { deposantNom: user?.nomComplet }));
+      if (draftMessage) toast({ ...draftMessage, variant: "destructive" });
+      else toast({ title: t("demandes:toast.draft_submitted_title"), description: t("demandes:toast.draft_submitted_desc") });
+      fetchDemandes();
+    } catch (e) {
+      toast({ title: t("demandes:toast.error"), description: formatApiErrorMessage(e), variant: "destructive" });
+    } finally { setActionLoading(null); }
+  };
+
   const filtered = demandes.filter((d) => {
     if (role === "AUTORITE_CONTRACTANTE" && user?.autoriteContractanteId && d.autoriteContractanteId !== user.autoriteContractanteId) return false;
     if (role === "ENTREPRISE" && user?.entrepriseId && d.entrepriseId !== user.entrepriseId) return false;
     // Correction : les 4 acteurs (DGD/DGTCP/DGI/DGB) visent toujours, aucun filtrage par montant.
     // correction : plus de filtrage par montant, les 4 acteurs visent toujours
     const matchSearch =
-      displayRef(d).toLowerCase().includes(search.toLowerCase()) ||
+      correspondReference(d, search) ||
       (d.numero || "").toLowerCase().includes(search.toLowerCase()) ||
       (d.autoriteContractanteNom || "").toLowerCase().includes(search.toLowerCase()) ||
       (d.entrepriseRaisonSociale || "").toLowerCase().includes(search.toLowerCase()) ||
@@ -534,21 +553,7 @@ const Demandes = () => {
                                       </DropdownMenuItem>
                                       <DropdownMenuItem
                                         disabled={actionLoading === d.id}
-                                        onClick={async () => {
-                                          setActionLoading(d.id);
-                                          try {
-                                            const outcome = await submitIfDraft(d, () => demandeCorrectionApi.soumettre(d.id));
-                                            const draftMessage = draftOutcomeMessage(outcome, t, tTypeDocument);
-                                            // Reçu de dépôt à partir du DTO renvoyé par la soumission (date de dépôt = soumission).
-                                            const soumise = soumisDepuis(outcome);
-                                            if (soumise) void emettreRecuDepot(recuCibles.correction(soumise, { deposantNom: user?.nomComplet }));
-                                            if (draftMessage) toast({ ...draftMessage, variant: "destructive" });
-                                            else toast({ title: t("demandes:toast.draft_submitted_title"), description: t("demandes:toast.draft_submitted_desc") });
-                                            fetchDemandes();
-                                          } catch (e) {
-                                            toast({ title: t("demandes:toast.error"), description: formatApiErrorMessage(e), variant: "destructive" });
-                                          } finally { setActionLoading(null); }
-                                        }}
+                                        onClick={() => (d.avenantId ? setConfirmSoumettre(d) : void soumettreBrouillon(d))}
                                       >
                                         <CheckCircle className="h-4 w-4 me-2" /> {t("demandes:actions.submit")}
                                       </DropdownMenuItem>
@@ -715,6 +720,21 @@ const Demandes = () => {
         editingId={editingDemande?.id ?? null}
         editingDemande={editingDemande}
       />
+
+      <AlertDialog open={confirmSoumettre !== null} onOpenChange={(o) => { if (!o) setConfirmSoumettre(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("demandes:dialogs.soumettre_avenant.title", { ref: confirmSoumettre ? displayRef(confirmSoumettre) : "—" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("demandes:dialogs.soumettre_avenant.description", { avenant: confirmSoumettre?.avenantNumero || "—" })}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common:actions.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { const d = confirmSoumettre; setConfirmSoumettre(null); if (d) void soumettreBrouillon(d); }}>
+              {t("demandes:actions.submit")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Confirm delete brouillon */}
       <Dialog open={deleteTargetId !== null} onOpenChange={(v) => { if (!v) setDeleteTargetId(null); }}>

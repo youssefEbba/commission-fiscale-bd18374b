@@ -186,6 +186,9 @@
       "toast_desc": "تم وضع التأشيرة بدلاً من {{role}}.",
       "error_title": "فشل تأشيرة المسؤول",
       "admin_motif": "سبب المسؤول"
+    },
+    "rejet_definitif": {
+      "title": "طلب مرفوض نهائياً"
     }
   },
   "actions": {
@@ -307,6 +310,10 @@
       "cancel": "إلغاء",
       "confirm_accept": "تأكيد القبول",
       "confirm_reject": "تأكيد الرفض"
+    },
+    "soumettre_avenant": {
+      "title": "تقديم التصحيح {{ref}}؟",
+      "description": "طلب التصحيح هذا ناتج عن الملحق {{avenant}}: تُستعاد وثائقه في الطلب. بعد تقديمه يُحال إلى الدراسة."
     }
   },
   "toast": {

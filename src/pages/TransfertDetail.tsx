@@ -13,7 +13,7 @@ import {
   DecisionCorrectionDto, formatApiErrorMessage, type DocumentDto } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { usePageTitle } from "@/hooks/usePageTitle";
-import { tStatutTransfert, tRejetTempStatus } from "@/i18n/enums";
+import { tStatutTransfert, tRejetTempStatus, tTypeDecision } from "@/i18n/enums";
 import { formatAmount, formatDate, formatDateTime } from "@/i18n/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -400,16 +400,18 @@ const TransfertDetail = () => {
             ) : (
               <div className="space-y-4">
                 {decisions.map((d) => {
-                  const isOuvert = d.rejetTempStatus === "OUVERT";
+                  const isRejetTemp = d.decision === "REJET_TEMP";
+                  const isOuvert = isRejetTemp && d.rejetTempStatus === "OUVERT";
                   const responses = d.rejetTempResponses || [];
                   return (
                     <div key={d.id} className={`relative border rounded-lg overflow-hidden bg-card ${isOuvert ? "border-amber-300" : "border-border"}`}>
                       <div className={`flex items-center justify-between gap-2 px-4 py-2 border-b ${isOuvert ? "bg-amber-50 border-amber-200" : "bg-muted/40 border-border"}`}>
                         <div className="flex items-center gap-2 flex-wrap">
                           <AlertTriangle className={`h-4 w-4 ${isOuvert ? "text-amber-600" : "text-muted-foreground"}`} />
-                          <span className="text-sm font-semibold">{t("transferts:rejet_temp.history.title")}</span>
+                          {/* Chaque opération selon sa décision (VISA, REJET_TEMP, REJETEE…). */}
+                          <span className="text-sm font-semibold">{isRejetTemp ? t("transferts:rejet_temp.history.title") : tTypeDecision(d.decision)}</span>
                           <Badge variant="outline" className="text-[10px]">{d.role}</Badge>
-                          {d.rejetTempStatus && (
+                          {isRejetTemp && d.rejetTempStatus && (
                             <Badge className={`text-[10px] ${isOuvert ? "bg-orange-100 text-orange-800" : "bg-green-100 text-green-800"}`}>
                               {tRejetTempStatus(d.rejetTempStatus)}
                             </Badge>
@@ -469,7 +471,7 @@ const TransfertDetail = () => {
                       {isOuvert && (canRespondRejet || canResolveRejet(d)) && (
                         <div className="flex gap-2 px-4 py-2 border-t bg-muted/20 justify-end">
                           {canRespondRejet && (
-                            <Button size="sm" variant="outline" onClick={() => { setRespondDecision(d); setResponseMsg(""); }}>
+                            <Button size="sm" variant="outline" onClick={() => { setRespondDecision(d); setResponseMsg(""); setResponseDocType(d.documentsDemandes?.length === 1 ? d.documentsDemandes[0] : ""); }}>
                               {t("transferts:actions.repondre")}
                             </Button>
                           )}

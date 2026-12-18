@@ -13,6 +13,7 @@ import {
   entrepriseApi, EntrepriseDto, formatApiErrorMessage,
 } from "@/lib/api";
 import { Loader2, Plus, X } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 
 const emptyForm: GroupementWriteDto = {
   raisonSociale: "",
@@ -36,6 +37,7 @@ interface Props {
 const GroupementFormDialog = ({ open, onOpenChange, editing, onSaved }: Props) => {
   const { toast } = useToast();
   const [entreprises, setEntreprises] = useState<EntrepriseDto[]>([]);
+  const { user } = useAuth();
   const [form, setForm] = useState<GroupementWriteDto>({ ...emptyForm });
   const [membreSearch, setMembreSearch] = useState("");
   const [saving, setSaving] = useState(false);
@@ -50,7 +52,9 @@ const GroupementFormDialog = ({ open, onOpenChange, editing, onSaved }: Props) =
 
   useEffect(() => {
     if (!open) return;
-    entrepriseApi.getAll()
+    // Entreprise / sous-traitant : pas d'annuaire des entreprises, seulement la sienne (le serveur ne renvoie qu'elle).
+    const entrepriseSeule = (user?.role === "ENTREPRISE" || user?.role === "SOUS_TRAITANT") && user?.entrepriseId != null;
+    (entrepriseSeule ? entrepriseApi.getById(user!.entrepriseId!).then((e) => (e ? [e] : [])) : entrepriseApi.getAll())
       .then(list => setEntreprises(sortEnts(list || [])))
       .catch(() => setEntreprises([]));
     setMembreSearch("");

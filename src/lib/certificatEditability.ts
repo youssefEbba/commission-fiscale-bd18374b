@@ -23,10 +23,11 @@ export function canManuallySetCertificatStatus(statut: CertificatStatut) {
 export const CERTIFICAT_SIGNE_CODE = "CERTIFICAT_CREDIT_IMPOTS";
 
 /** Pièces proposées au dépôt de la mise en place (AC / relais) : sans le certificat signé ni le reçu de dépôt (émis après la soumission). */
-export function miseEnPlaceDepotRequirements<T extends { codeDocument?: string | null; typeDocument?: string | null }>(reqs: T[]): T[] {
+export function miseEnPlaceDepotRequirements<T extends { codeDocument?: string | null; typeDocument?: string | null; deposableParLeDemandeur?: boolean | null }>(reqs: T[]): T[] {
   return reqs.filter((r) => {
     const code = r.codeDocument || r.typeDocument;
-    return code !== CERTIFICAT_SIGNE_CODE && code !== "RECU_DEPOT";
+    // Pièces préparées par l'administration (ex. certificat à signer du Trésor) : jamais au dépôt.
+    return code !== CERTIFICAT_SIGNE_CODE && code !== "RECU_DEPOT" && r.deposableParLeDemandeur !== false;
   });
 }
 

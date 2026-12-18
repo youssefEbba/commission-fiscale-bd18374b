@@ -287,7 +287,12 @@
     "RECEPTION_DEFINITIVE": "Réception définitive",
     "SOLDE_ZERO": "Solde à zéro",
     "EXPIRATION_VALIDITE": "Expiration de validité",
-    "RENONCIATION": "Renonciation"
+    "RENONCIATION": "Renonciation",
+    "ERREUR_MATERIELLE": "Erreur matérielle",
+    "RESILIATION_MARCHE": "Résiliation du marché",
+    "FRAUDE": "Fraude",
+    "DECISION_JUSTICE": "Décision de justice",
+    "AUTRE": "Autre"
   },
   "type_operation_cloture": {
     "CLOTURE": "Clôture",

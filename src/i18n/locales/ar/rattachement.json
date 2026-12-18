@@ -87,7 +87,8 @@
     "toast_approved": "تمت الموافقة على الطلب — أُنشئ الحساب",
     "toast_refused": "تم رفض الطلب",
     "motif_refus": "سبب الرفض",
-    "decided_on": "قرار بتاريخ {{date}}"
+    "decided_on": "قرار بتاريخ {{date}}",
+    "nif_deja_enregistre": "هذا الرقم الضريبي يخص مؤسسة مسجلة مسبقاً: ستفشل الموافقة."
   },
   "entites": {
     "entreprises_title": "المؤسسات",

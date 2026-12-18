@@ -171,7 +171,15 @@ export const sousTraitanceApi = {
   },
 };
 // Clôture / Annulation (P9)
-export type MotifCloture = "RECEPTION_DEFINITIVE" | "SOLDE_ZERO" | "EXPIRATION_VALIDITE" | "RENONCIATION";
+export type MotifCloture =
+  | "RECEPTION_DEFINITIVE" | "SOLDE_ZERO" | "EXPIRATION_VALIDITE" | "RENONCIATION"
+  | "ERREUR_MATERIELLE" | "RESILIATION_MARCHE" | "FRAUDE" | "DECISION_JUSTICE" | "AUTRE";
+
+/** Motifs proposés selon l'opération (RENONCIATION et AUTRE valent pour les deux). */
+export const MOTIFS_PAR_OPERATION: Record<"CLOTURE" | "ANNULATION", MotifCloture[]> = {
+  CLOTURE: ["RECEPTION_DEFINITIVE", "SOLDE_ZERO", "EXPIRATION_VALIDITE", "RENONCIATION", "AUTRE"],
+  ANNULATION: ["ERREUR_MATERIELLE", "RESILIATION_MARCHE", "FRAUDE", "DECISION_JUSTICE", "RENONCIATION", "AUTRE"],
+};
 export type TypeOperationCloture = "CLOTURE" | "ANNULATION";
 
 export interface ClotureCreditDto {
@@ -183,6 +191,8 @@ export interface ClotureCreditDto {
   dateProposition?: string;
   dateCloture?: string;
   motif: MotifCloture;
+  /** Précision du motif (obligatoire pour AUTRE). */
+  precisionMotif?: string | null;
   typeOperation: TypeOperationCloture;
   soldeRestant?: number;
   approuvee?: boolean | null;
@@ -196,6 +206,8 @@ export interface CreateClotureCreditRequest {
   certificatCreditId: number;
   motif: MotifCloture;
   typeOperation: TypeOperationCloture;
+  /** Obligatoire pour AUTRE. */
+  precisionMotif?: string;
 }
 
 export const MOTIF_CLOTURE_LABELS: Record<MotifCloture, string> = {
@@ -203,6 +215,11 @@ export const MOTIF_CLOTURE_LABELS: Record<MotifCloture, string> = {
   SOLDE_ZERO: "Solde à zéro",
   EXPIRATION_VALIDITE: "Expiration de validité",
   RENONCIATION: "Renonciation",
+  ERREUR_MATERIELLE: "Erreur matérielle",
+  RESILIATION_MARCHE: "Résiliation du marché",
+  FRAUDE: "Fraude",
+  DECISION_JUSTICE: "Décision de justice",
+  AUTRE: "Autre",
 };
 
 export const TYPE_OPERATION_LABELS: Record<TypeOperationCloture, string> = {

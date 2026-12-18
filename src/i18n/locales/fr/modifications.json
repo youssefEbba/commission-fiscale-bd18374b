@@ -189,7 +189,8 @@
         "cordon": "Cordon douanier",
         "tva": "TVA intérieure",
         "tva_import": "TVA d'importation"
-      }
+      },
+      "enveloppe": "Enveloppe"
     },
     "insuffisant": "Un nouveau montant est inférieur au consommé : le serveur refusera l'application.",
     "submit": "Appliquer",

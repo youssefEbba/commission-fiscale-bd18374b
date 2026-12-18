@@ -45,6 +45,7 @@ export interface UpdateMyProfileRequest {
 
 export const ROLE_OPTIONS = [
   { value: "ENTREPRISE", label: "Entreprise" },
+  { value: "SOUS_TRAITANT", label: "Sous-traitant" },
   { value: "AUTORITE_CONTRACTANTE", label: "Autorité Contractante" },
   { value: "AUTORITE_UPM", label: "Autorité UPM (Délégué)" },
   { value: "AUTORITE_UEP", label: "Autorité UEP (Délégué)" },
@@ -54,6 +55,7 @@ export const ROLE_OPTIONS = [
   { value: "DGB", label: "DGB – Budget" },
   { value: "PRESIDENT", label: "Président" },
   { value: "ADMIN_SI", label: "Admin SI" },
+  { value: "COMMISSION_RELAIS", label: "Commission relais" },
 ] as const;
 
 export const ROLE_LABELS: Record<string, string> = {

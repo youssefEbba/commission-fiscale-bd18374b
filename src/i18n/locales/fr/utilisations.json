@@ -168,7 +168,8 @@
       "libelle": "Dénomination",
       "libelle_placeholder": "ex: Droit de Douane",
       "code_libelle_required": "Code et libellé sont obligatoires"
-    }
+    },
+    "sous_traitant_suffix": "(sous-traitant)"
   },
   "docs_dialog": {
     "title": "Documents — Utilisation {{ref}}",
@@ -489,7 +490,9 @@
       "size": "{{name}} — {{size}} Ko"
     },
     "cancel": "Annuler",
-    "confirm": "Confirmer"
+    "confirm": "Confirmer",
+    "a_payer": "Part à payer du bulletin : {{montant}}",
+    "inferieur": "Le chèque doit couvrir au moins la part à payer ({{montant}})."
   },
   "quittances_dialog": {
     "title": "Quittances Trésor — {{ref}}",
@@ -547,7 +550,9 @@
     "default_doc_msg": "Document joint",
     "cancel": "Annuler",
     "send": "Envoyer",
-    "send_n": "Envoyer {{count}} documents"
+    "send_n": "Envoyer {{count}} documents",
+    "type_piece": "Pièce envoyée",
+    "type_piece_placeholder": "Laquelle des pièces demandées ?"
   },
   "quittance_dgi": {
     "title": "Quittance DGI",
@@ -708,5 +713,13 @@
     "montant_tva": "Montant de TVA retenu pour le calcul.",
     "portee_tva": "La correction s'applique à la demande d'utilisation. Le montant de TVA corrigé est celui que le calcul retient : si le crédit est déjà débité, l'utilisation est recalculée et le solde intérieur du crédit ajusté de l'écart. Un certificat d'utilisation déjà émis n'est pas refait.",
     "montant_ecart": "Le montant affiché ({{affiche}}) et la TVA retenue pour le calcul ({{retenu}}) diffèrent. Saisissez le bon montant : il deviendra les deux."
+  },
+  "rejet_definitif": {
+    "title": "Rejeter définitivement l'utilisation {{ref}}",
+    "description": "Le rejet est définitif. Le motif est communiqué à l'entreprise.",
+    "motif": "Motif du rejet",
+    "confirm": "Rejeter définitivement",
+    "rejetee_le": "Rejetée le {{date}}",
+    "rejetee": "Rejetée"
   }
 }

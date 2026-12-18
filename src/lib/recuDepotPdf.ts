@@ -12,6 +12,7 @@ import type {
   AvenantDto, CertificatCreditDto, DemandeCorrectionDto, DocumentDto, SousTraitanceDto, TransfertCreditDto, UtilisationCreditDto,
 } from "@/lib/api";
 import { joinNumeros, numerosDeclaration, numerosFacture } from "@/lib/utilisationNumeros";
+import { referencePourRecu } from "@/lib/numerotation";
 
 /**
  * Reçu de dépôt (code document RECU_DEPOT), commun à tous les processus de demande.
@@ -81,7 +82,7 @@ export function recuCorrection(d: DemandeCorrectionDto, o: RecuAdapterOptions = 
   const groupement = !!(d.groupementId || d.groupementRaisonSociale);
   return {
     processus: "CORRECTION",
-    reference: d.reference || d.numero || "—",
+    reference: referencePourRecu(d),
     dateDepot: d.dateDepot,
     statut: d.statut ? tStatutDemande(d.statut) : null,
     deposant: [
@@ -109,7 +110,7 @@ export function recuCorrection(d: DemandeCorrectionDto, o: RecuAdapterOptions = 
 export function recuMiseEnPlace(c: CertificatCreditDto, o: RecuAdapterOptions = {}): RecuModele {
   return {
     processus: "MISE_EN_PLACE",
-    reference: c.reference || c.numero || "—",
+    reference: referencePourRecu(c),
     dateDepot: c.dateEmission,
     statut: c.statut ? tStatutCertificat(c.statut) : null,
     deposant: [
@@ -139,7 +140,7 @@ export function recuUtilisation(u: UtilisationCreditDto, o: RecuAdapterOptions =
     : [{ label: t("raison_sociale"), value: u.entrepriseNom || u.certificatTitulaireRaisonSociale }];
   return {
     processus: douane ? "UTILISATION_DOUANE" : "UTILISATION_TVA",
-    reference: u.reference || "—",
+    reference: referencePourRecu(u),
     dateDepot: u.dateDemande,
     statut: u.statut ? tStatutUtilisation(u.statut) : null,
     deposant: deposantLigne(o),

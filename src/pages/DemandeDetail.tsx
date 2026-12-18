@@ -52,6 +52,7 @@ import { recuCorrection } from "@/lib/recuDepotPdf";
 import { RecuDepotCard } from "@/components/documents/RecuDepotCard";
 import { trackDocumentTask } from "@/lib/openDocument";
 import { DocumentButton } from "@/components/documents/DocumentButton";
+import { ReferenceDepotLigne } from "@/components/common/ReferenceDepotLigne";
 
 
 const CORRECTED_OFFER_TYPES = ["OFFRE_FISCALE_CORRIGEE", "OFFRE_CORRIGEE", "CREDIT_INTERIEUR"];
@@ -489,6 +490,7 @@ const DemandeDetail = () => {
                 : t("demandes:detail.title_fallback")}
             </h1>
             <p className="text-sm text-muted-foreground">{t("demandes:detail.subtitle")}</p>
+            <ReferenceDepotLigne dossier={selected} />
           </div>
         </div>
 
@@ -556,6 +558,13 @@ const DemandeDetail = () => {
             </div>
           </CardContent>
         </Card>
+
+        {selected.statut === "REJETEE" && selected.motifRejet && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm" role="status">
+            <p className="font-semibold text-destructive">{t("demandes:detail.rejet_definitif.title")}</p>
+            <p className="mt-1 whitespace-pre-wrap text-foreground">{selected.motifRejet}</p>
+          </div>
+        )}
 
         {canSeeRecu && <RecuDepotCard documents={docs} modele={recuCorrection(selected, { regenerated: true })} />}
 
@@ -865,7 +874,9 @@ const DemandeDetail = () => {
                   // Le reçu de dépôt a sa propre carte pour l'autorité contractante.
                   const regularDocs = docs.filter(d => !SPECIAL_TYPES.includes(d.type) && !SPECIAL_TYPES.includes(docCode(d)) && !(canSeeRecu && docCode(d) === "RECU_DEPOT"));
                   const groupedByType = regularDocs.reduce<Record<string, typeof docs>>((acc, d) => {
-                    const key = (d.type && d.type.trim()) ? d.type : `__doc_${d.id}`;
+                    // Clé interne seulement (jamais affichée) : le code de la pièce, sinon une clé propre au fichier.
+                    const code = docCode(d);
+                    const key = (code && code.trim()) ? code : `__doc_${d.id}`;
                     if (!acc[key]) acc[key] = [];
                     acc[key].push(d);
                     return acc;
@@ -887,8 +898,8 @@ const DemandeDetail = () => {
                     const uploaded = sorted.find(d => d.actif === true) || sorted[0];
                     const fileUrl = uploaded ? getDocFileUrl(uploaded) : null;
                     const olderVersions = sorted.filter(d => d.id !== uploaded?.id);
-                    const docType = uploaded?.type || type;
-                    const label = (docType && docType.trim()) ? tTypeDocument(docType) : (uploaded?.nomFichier || "—");
+                    const docType = (uploaded ? docCode(uploaded) : "") || (type.startsWith("__doc_") ? "" : type);
+                    const label = (docType && docType.trim()) ? (tTypeDocument(docType) || uploaded?.nomFichier || "—") : (uploaded?.nomFichier || "—");
                     const isLocked = isIncomplete && allowedDocTypes !== null && !allowedDocTypes.includes(type);
                     const isUnlocked = isIncomplete && allowedDocTypes !== null && allowedDocTypes.includes(type);
 
