@@ -148,7 +148,7 @@ const Modifications = () => {
                       <TableCell className="font-medium">
                         <Link to={`/dashboard/modifications/${a.id}`} className="text-primary hover:underline">{avenantRef(a)}</Link>
                       </TableCell>
-                      <TableCell className="text-sm"><AvenantMarcheLink avenant={a} /></TableCell>
+                      <TableCell className="text-sm max-w-[16rem]"><AvenantMarcheLink avenant={a} /></TableCell>
                       <TableCell className="text-xs">{a.certificatReference || a.certificatNumero || "—"}</TableCell>
                       <TableCell className="text-sm">{a.entrepriseNom || "—"}</TableCell>
                       <TableCell className="text-sm">{tTypeAvenant(a.type)}</TableCell>

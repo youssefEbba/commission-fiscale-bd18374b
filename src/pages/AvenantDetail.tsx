@@ -271,7 +271,8 @@ const AvenantDetail = () => {
             <AvenantStatutBadge statut={a.statut} />
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+            {/* Chaque valeur reste dans sa colonne : min-w-0 sur les cases, coupure des références longues sans espace. */}
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm [&>div]:min-w-0 [&_p]:[overflow-wrap:anywhere]">
               <div>
                 <span className="text-muted-foreground">{t("modifications:detail.fields.marche")}</span>
                 <p className="font-medium"><AvenantMarcheLink avenant={a} withIntitule /></p>

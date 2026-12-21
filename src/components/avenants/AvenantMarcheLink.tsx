@@ -11,8 +11,8 @@ export default function AvenantMarcheLink({ avenant: a, withIntitule = false }: 
   if (a.marcheId == null) return <span className="text-muted-foreground">{t("depot.sans_marche")}</span>;
   const label = `${a.marcheNumero || "—"}${withIntitule && a.marcheIntitule ? ` — ${a.marcheIntitule}` : ""}`;
   return canOpenMarche(user?.role) ? (
-    <Link to={`/dashboard/marches/${a.marcheId}`} className="text-primary hover:underline" title={a.marcheIntitule || undefined}>{label}</Link>
+    <Link to={`/dashboard/marches/${a.marcheId}`} className="text-primary hover:underline [overflow-wrap:anywhere]" title={a.marcheIntitule || undefined}>{label}</Link>
   ) : (
-    <span title={a.marcheIntitule || undefined}>{label}</span>
+    <span className="[overflow-wrap:anywhere]" title={a.marcheIntitule || undefined}>{label}</span>
   );
 }
