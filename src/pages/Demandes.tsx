@@ -475,15 +475,20 @@ const Demandes = () => {
                         </TableCell>
                         <TableCell className="text-muted-foreground">{d.autoriteContractanteNom || "—"}</TableCell>
                         <TableCell>
-                          <button
-                            className="text-muted-foreground hover:text-primary hover:underline text-start cursor-pointer"
-                            onClick={() => {
-                              setSelected(d);
-                              openEntrepriseDetail(d.entrepriseId!);
-                            }}
-                          >
-                            {d.entrepriseRaisonSociale || "—"}
-                          </button>
+                          {/* Crédit repris sans entreprise rattachée : pas de fiche à ouvrir. */}
+                          {d.entrepriseId != null ? (
+                            <button
+                              className="text-muted-foreground hover:text-primary hover:underline text-start cursor-pointer"
+                              onClick={() => {
+                                setSelected(d);
+                                openEntrepriseDetail(d.entrepriseId as number);
+                              }}
+                            >
+                              {d.entrepriseRaisonSociale || "—"}
+                            </button>
+                          ) : (
+                            <span className="text-muted-foreground">{d.entrepriseRaisonSociale || "—"}</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           <Badge className={`text-xs ${STATUT_COLORS[d.statut] || ""}`}>
@@ -495,7 +500,7 @@ const Demandes = () => {
                             // Le stade n'a de sens que pour une demande encore en cours de traitement.
                             if (!STADE_STATUTS.includes(d.statut)) return <span className="text-muted-foreground text-xs">—</span>;
                             const decs = d.decisions || [];
-                            const firstRole = firstVisaRoleCorrection(resolveCredits(d));
+                            const firstRole = firstVisaRoleCorrection(resolveCredits(d), decs);
                             const firstVisaDone = !firstRole || decs.some(dec => dec.role === firstRole && dec.decision === "VISA");
                             const isPres = (role as string) === "PRESIDENT";
                             const blocked = !!firstRole && (role as string) !== firstRole && !isPres && !firstVisaDone;

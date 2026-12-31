@@ -1,6 +1,7 @@
 // Crédit repris de l'archive : correction du rattachement et suppression définitive.
 // Règles d'écran seulement — le serveur vérifie la référence (409), la convention de l'autorité (400) et le marché (409).
 import type {
+  ArchiveCreditRattachementRequest,
   ArchiveCreditSuppressionDto,
   AutoriteContractanteDto,
   ConventionDto,
@@ -33,22 +34,23 @@ export interface RattachementForm {
   motif: string;
 }
 
-export type RattachementFormError = "entreprise" | "autorite" | "convention" | "motif";
+export type RattachementFormError = "motif";
 
-/** Premier champ manquant, ou `null` si le formulaire peut être envoyé. */
+/**
+ * Reprise 2026 : entreprise, autorité et convention peuvent rester vides (crédit à rattacher plus
+ * tard) ; seul le motif est exigé.
+ */
 export function rattachementFormError(f: RattachementForm): RattachementFormError | null {
-  if (!f.entrepriseId) return "entreprise";
-  if (!f.autoriteContractanteId) return "autorite";
-  if (!f.conventionId) return "convention";
   if (!f.motif.trim()) return "motif";
   return null;
 }
 
-export function buildRattachementBody(f: RattachementForm) {
+/** Entité vide = absente du corps (inchangée côté serveur) ; marché vide ou « Aucun » = `null`. */
+export function buildRattachementBody(f: RattachementForm): ArchiveCreditRattachementRequest {
   return {
-    entrepriseId: Number(f.entrepriseId),
-    autoriteContractanteId: Number(f.autoriteContractanteId),
-    conventionId: Number(f.conventionId),
+    ...(f.entrepriseId ? { entrepriseId: Number(f.entrepriseId) } : {}),
+    ...(f.autoriteContractanteId ? { autoriteContractanteId: Number(f.autoriteContractanteId) } : {}),
+    ...(f.conventionId ? { conventionId: Number(f.conventionId) } : {}),
     marcheId: f.marcheId && f.marcheId !== AUCUN_MARCHE ? Number(f.marcheId) : null,
     motif: f.motif.trim(),
   };

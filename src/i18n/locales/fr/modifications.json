@@ -82,7 +82,7 @@
       "marche": "Marché"
     },
     "next": {
-      "depose": "Prochaine étape : la DGTCP prend en charge l'avenant ou le rejette.",
+      "depose": "Prochaine étape : la DGTCP prend en charge l'avenant et l'examine.",
       "en_cours": "Prochaine étape : le Président valide ou rejette l'avenant.",
       "en_cours_financier": "Prochaine étape : le Président valide ou rejette l'avenant. Sa validation créera une demande de correction en brouillon, que l'autorité contractante complétera et soumettra.",
       "en_cours_correction": "La demande de correction de cet avenant suit son circuit habituel. L'avenant sera adopté à l'adoption de la correction, et rejeté si elle est rejetée ou annulée.",

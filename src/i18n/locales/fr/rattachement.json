@@ -1,6 +1,6 @@
 {
-  "users_notice": "La création de comptes d'entreprise ou d'autorité contractante passe désormais par une demande de rattachement validée par le Président, ou par la fiche de l'entité (Comptes rattachés).",
-  "delegues_notice": "L'ajout d'une nouvelle personne à votre autorité passe désormais par la création de compte (« Créer un compte » sur la page d'accueil), validée par le Président. Vous pouvez toujours modifier les coordonnées de vos représentants et couper leur accès.",
+  "users_notice": "La création de comptes d'entreprise ou d'autorité contractante passe désormais par une demande de rattachement validée par le Président ou l'administrateur, ou par la fiche de l'entité (Comptes rattachés).",
+  "delegues_notice": "L'ajout d'une nouvelle personne à votre autorité passe désormais par la création de compte (« Créer un compte » sur la page d'accueil), validée par le Président ou l'administrateur. Vous pouvez toujours modifier les coordonnées de vos représentants et couper leur accès.",
   "roles": {
     "ENTREPRISE": "Entreprise",
     "AUTORITE_CONTRACTANTE": "Autorité contractante",
@@ -88,7 +88,9 @@
     "toast_refused": "Demande refusée",
     "motif_refus": "Motif du refus",
     "decided_on": "Décision du {{date}}",
-    "nif_deja_enregistre": "Ce NIF appartient déjà à une entreprise enregistrée : l'approbation échouera."
+    "nif_deja_enregistre": "Ce NIF appartient déjà à une entreprise enregistrée : l'approbation échouera.",
+    "credits_repris_one": "{{count}} crédit repris de l'ancienne application porte ce NIF : il sera rattaché à l'entreprise dès l'approbation.",
+    "credits_repris_other": "{{count}} crédits repris de l'ancienne application portent ce NIF : ils seront rattachés à l'entreprise dès l'approbation."
   },
   "entites": {
     "entreprises_title": "Entreprises",

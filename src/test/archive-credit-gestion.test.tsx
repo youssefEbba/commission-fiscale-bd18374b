@@ -59,10 +59,10 @@ describe("crédit repris de l'archive : validation", () => {
 
   it("rattachement : entreprise, autorité, convention et motif obligatoires ; marché facultatif", () => {
     expect(rattachementFormError(form)).toBeNull();
-    expect(rattachementFormError({ ...form, entrepriseId: "" })).toBe("entreprise");
-    expect(rattachementFormError({ ...form, autoriteContractanteId: "" })).toBe("autorite");
-    expect(rattachementFormError({ ...form, conventionId: "" })).toBe("convention");
+    // Reprise 2026 : les entités peuvent rester vides (absentes = inchangées), le motif reste exigé.
+    expect(rattachementFormError({ ...form, entrepriseId: "", autoriteContractanteId: "", conventionId: "" })).toBeNull();
     expect(rattachementFormError({ ...form, motif: "   " })).toBe("motif");
+    expect(buildRattachementBody({ ...form, entrepriseId: "", conventionId: "" })).toEqual({ autoriteContractanteId: 2, marcheId: null, motif: "Erreur de NIF" });
     expect(buildRattachementBody(form)).toEqual({ entrepriseId: 1, autoriteContractanteId: 2, conventionId: 3, marcheId: null, motif: "Erreur de NIF" });
     expect(buildRattachementBody({ ...form, marcheId: "7" }).marcheId).toBe(7);
   });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, ArrowLeft, Building2, CheckCircle2, Download, ExternalLink, FileText, Loader2, User, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Info, Building2, CheckCircle2, Download, ExternalLink, FileText, Loader2, User, XCircle } from "lucide-react";
 import DashboardLayout from "@/components/dashboard/DashboardLayout";
 import { demandeRattachementApi, type DemandeRattachementDto, type DocumentDto } from "@/lib/api";
 import { DocumentButton } from "@/components/documents/DocumentButton";
@@ -84,6 +84,13 @@ export default function DemandeRattachementDetail() {
           )}
           <Badge variant={statutVariant(d.statut)}>{t(`statut.${d.statut}`)}</Badge>
         </div>
+
+        {(d.creditsReprisEnAttente ?? 0) > 0 && (
+          <div className="flex items-start gap-2 rounded-md border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
+            <Info className="h-4 w-4 shrink-0 mt-0.5" />
+            <p>{t("detail.credits_repris", { count: d.creditsReprisEnAttente ?? 0 })}</p>
+          </div>
+        )}
 
         {/* 1. Justificatifs */}
         <Card className="border-accent">

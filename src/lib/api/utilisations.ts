@@ -83,6 +83,18 @@ export const utilisationCreditApi = {
     fd.append("file", file);
     return apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/correction-dgd`, { method: "POST", rawBody: fd });
   },
+  /**
+   * Circuit « Trésor », douane — la DGD valide le bulletin (DEMANDEE / A_RECONTROLER). Statut → EN_VERIFICATION.
+   * Motif facultatif ; obligatoire quand ADMIN_SI supplée la Douane.
+   */
+  validerBulletinDgd: (id: number, body: { motif?: string } = {}) =>
+    apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/validation-dgd`, { method: "POST", body }),
+  /**
+   * Circuit « Trésor », TVA intérieure — la DGI vise la liquidation (VALIDEE). Statut → VISE.
+   * Motif facultatif ; obligatoire quand ADMIN_SI supplée la DGI.
+   */
+  viserLiquidationDgi: (id: number, body: { motif?: string } = {}) =>
+    apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/visa-dgi`, { method: "POST", body }),
   /** Circuit « Trésor » — la DGTCP valide la liquidation du bulletin. Statut → VISE. */
   validerLiquidationTresor: (id: number) =>
     apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/validation-tresor`, { method: "POST" }),

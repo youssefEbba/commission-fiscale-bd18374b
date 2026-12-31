@@ -20,6 +20,7 @@ import {
 } from "@/lib/api";
 import { formatAmount } from "@/i18n/format";
 import { hasCreditInterieur, hasCreditExterieur, requiredVisasCorrection, resolveCredits, firstVisaRoleCorrection, requiredPreVisaDocCorrection, visasAttendusAvantTresor } from "@/lib/visas";
+import { peutTraiterReclamation } from "@/lib/reclamations";
 import { generateAdoptionLetterPdf, downloadBlob } from "@/lib/adoptionLetterPdf";
 import PresidentSignDialog from "@/components/signatures/PresidentSignDialog";
 import { useToast } from "@/hooks/use-toast";
@@ -581,7 +582,7 @@ const DemandeDetail = () => {
               : "bg-muted text-muted-foreground";
           const ci = Number(credits.creditInterieur ?? 0) || 0;
           const ce = Number(credits.creditExterieur ?? 0) || 0;
-          const visas = requiredVisasCorrection(credits);
+          const visas = requiredVisasCorrection(credits, decs);
           return (
             <Card>
               <CardContent className="p-6 space-y-4">
@@ -1024,7 +1025,7 @@ const DemandeDetail = () => {
                 const myOpenRejets = decs.filter(d => d.role === role && d.decision === "REJET_TEMP" && d.rejetTempStatus === "OUVERT");
                 // Visa préalable : `visaPrealableManquant` du serveur (suit les crédits retenus) ;
                 // repli sur la déduction locale si l'état des visas n'a pas pu être lu.
-                const localFirstRole = firstVisaRoleCorrection(resolveCredits(selected as any));
+                const localFirstRole = firstVisaRoleCorrection(resolveCredits(selected as any), decs);
                 const firstVisaDone = !localFirstRole || decs.some(d => d.role === localFirstRole && d.decision === "VISA");
                 const isPres = (role as string) === "PRESIDENT";
                 const firstRole = pageVisa.row ? pageVisa.row.visaPrealableManquant : localFirstRole;
@@ -1073,7 +1074,7 @@ const DemandeDetail = () => {
               {(() => {
                 const hasFinalTransitions = transitions.some(tr => tr.isDecisionFinale && tr.from.includes(selected.statut));
                 if (!hasFinalTransitions) return null;
-                const REQUIRED_ROLES = requiredVisasCorrection(resolveCredits(selected as any)) as string[];
+                const REQUIRED_ROLES = requiredVisasCorrection(resolveCredits(selected as any), decs) as string[];
                 const allValidated = REQUIRED_ROLES.every(rr => decs.some(d => d.role === rr && d.decision === "VISA"));
                 const missingRoles = REQUIRED_ROLES.filter(rr => !decs.some(d => d.role === rr && d.decision === "VISA"));
                 return (
@@ -1213,22 +1214,19 @@ const DemandeDetail = () => {
                           {t("demandes:detail.reclamations.cancelled")}
                         </div>
                       )}
-                      {rec.statut === "SOUMISE" && (hasRole(["DGTCP"]) || hasRole(["PRESIDENT"])) && (
+                      {/* Réclamation : la DGTCP seule accepte ou rejette (note du 23/12/2026 ; 403 pour le Président). */}
+                      {rec.statut === "SOUMISE" && peutTraiterReclamation(hasRole) && (
                         <div className="flex gap-2 mt-2">
-                          {hasRole(["DGTCP"]) && (
-                            <Button size="sm" variant="default" className="h-7 text-xs" onClick={() => {
-                              setTraiterReclamationId(rec.id); setTraiterAcceptee(true); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
-                            }}>
-                              <CheckCircle className="h-3.5 w-3.5 me-1" /> {t("demandes:detail.reclamations.accept")}
-                            </Button>
-                          )}
-                          {hasRole(["PRESIDENT"]) && (
-                            <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => {
-                              setTraiterReclamationId(rec.id); setTraiterAcceptee(false); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
-                            }}>
-                              <XCircle className="h-3.5 w-3.5 me-1" /> {t("demandes:detail.reclamations.reject")}
-                            </Button>
-                          )}
+                          <Button size="sm" variant="default" className="h-7 text-xs" onClick={() => {
+                            setTraiterReclamationId(rec.id); setTraiterAcceptee(true); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
+                          }}>
+                            <CheckCircle className="h-3.5 w-3.5 me-1" /> {t("demandes:detail.reclamations.accept")}
+                          </Button>
+                          <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => {
+                            setTraiterReclamationId(rec.id); setTraiterAcceptee(false); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
+                          }}>
+                            <XCircle className="h-3.5 w-3.5 me-1" /> {t("demandes:detail.reclamations.reject")}
+                          </Button>
                         </div>
                       )}
                       {rec.statut === "SOUMISE" && ((rec.auteurUserId === user?.userId) || hasRole(["AUTORITE_CONTRACTANTE"])) && (

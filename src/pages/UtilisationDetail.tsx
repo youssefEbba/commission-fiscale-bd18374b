@@ -22,7 +22,7 @@ import {
 import {
   tTypeDocument, tStatutUtilisation, tUtilisationStatutContextualise, tTypeDecision,
 } from "@/i18n/enums";
-import { formatAmount, formatDate } from "@/i18n/format";
+import { formatAmount, formatDate, formatDateTime } from "@/i18n/format";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import DiscussionCommissionPanel from "@/components/explication/DiscussionCommissionPanel";
 import AdminCorrectionCard from "@/components/admin/AdminCorrectionCard";
@@ -42,7 +42,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import {
   ArrowLeft, Loader2, Landmark, Ship, Building2, FileText, Upload, Info,
   AlertTriangle, CheckCircle2, CreditCard, XCircle, CircleDollarSign,
-  TrendingDown, Minus, Download, ShieldCheck, Send, PenLine
+  TrendingDown, Minus, Download, ShieldCheck, Send, PenLine, Clock
 } from "lucide-react";
 import { generateLiquidationPdf } from "@/lib/liquidationPdf";
 import { trackDocumentTask, type OpenableDoc } from "@/lib/openDocument";
@@ -60,9 +60,10 @@ import { MontantsPresidentDialog } from "@/components/utilisations/MontantsPresi
 import {
   carteCertificatVisible, etapeSuivante, peutDeposerQuittanceDgi, peutEnvoyerTresor, peutEtreRejete,
   peutModifierMontantsPresident, peutTransmettrePresident, resultatDebitVisible, apercuApurementTva, montantQuittanceDgiInitial,
-  estCircuitTresor, peutPrendreEnChargeTresor, peutDemanderCorrectionDgd, peutValiderLiquidationTresor, peutCorrigerDgd,
-  chequeAttendu, peutSaisirQuittancesTresor,
+  estCircuitTresor, peutDemanderCorrectionDgd, peutValiderLiquidationTresor, peutCorrigerDgd,
+  chequeAttendu, peutSaisirQuittancesTresor, acteurValidationDgd, acteurVisaDgi, rejetTempAutorise, mentionsEtapesDirections,
 } from "@/lib/utilisationCircuit";
+import { EtapeDirectionDialog, type EtapeDirection } from "@/components/utilisations/EtapeDirectionDialog";
 import { displayRef } from "@/lib/displayRef";
 import { ReferenceDepotLigne } from "@/components/common/ReferenceDepotLigne";
 import { chequeInferieurAPayer, typePieceReponse } from "@/lib/recette1812";
@@ -130,6 +131,7 @@ const UtilisationDetail = () => {
   const [cuEtat, setCuEtat] = useState<Awaited<ReturnType<typeof utilisationCreditApi.getCertificatUtilisationEtat>> | null>(null);
   const [cuSignOpen, setCuSignOpen] = useState(false);
   const [montantsOpen, setMontantsOpen] = useState(false);
+  const [etapeDirection, setEtapeDirection] = useState<EtapeDirection | null>(null);
   const [rejetDefOpen, setRejetDefOpen] = useState(false);
   const [rejetDefMotif, setRejetDefMotif] = useState("");
   const [responseFileType, setResponseFileType] = useState("");
@@ -599,15 +601,20 @@ const UtilisationDetail = () => {
   const tvaDocTypes = isTVA ? getUtilisationDocTypesTVA(u.typeAchat) : [];
   const canUploadDoc = DROITS.deposerPieceUtilisation(hasPermission);
 
-  // Circuit « Trésor » : la DGTCP instruit seule ; la Douane ne corrige que sur demande.
+  // Circuit « Trésor » (note du 23/12/2026) : la Douane valide le bulletin avant la DGTCP, la DGI
+  // vise la liquidation de TVA avant la quittance ; la DGTCP instruit ensuite.
   const circuitTresor = estCircuitTresor(u);
+  const acteurDgd = acteurValidationDgd(role, hasPermission, u);
+  const acteurDgi = acteurVisaDgi(role, hasPermission, u);
+  const acteurEtapeOuverte = etapeDirection === "validation_dgd" ? acteurDgd : etapeDirection === "visa_dgi" ? acteurDgi : null;
   const canDGDVerify = !circuitTresor && role === "DGD" && isDouane && u.statut === "DEMANDEE";
   const canDGDAnnoterEtViser = !circuitTresor && role === "DGD" && isDouane && ["DEMANDEE", "EN_VERIFICATION", "A_RECONTROLER"].includes(u.statut) && (u.lignes?.length || 0) > 0;
   const canDGDCorriger = role === "DGD" && peutCorrigerDgd(u) && (u.lignes?.length || 0) > 0;
-  const canDGTCPPrendreEnChargeDouane = role === "DGTCP" && peutPrendreEnChargeTresor(u);
   const canDGTCPDemanderCorrection = role === "DGTCP" && peutDemanderCorrectionDgd(u);
   const canDGTCPValiderLiquidation = role === "DGTCP" && peutValiderLiquidationTresor(u);
-  const informeSeulement = circuitTresor && ["DGD", "DGI", "DGB"].includes(role as string) && !canDGDCorriger;
+  // Une direction qui suit son propre rejet temporaire a encore une action (le résoudre).
+  const monRejetOuvert = decisions.some(d => d.role === role && d.decision === "REJET_TEMP" && d.rejetTempStatus === "OUVERT");
+  const informeSeulement = circuitTresor && ["DGD", "DGI", "DGB"].includes(role as string) && !canDGDCorriger && !acteurDgd && !acteurDgi && !monRejetOuvert;
   const isEntreprise = role === "ENTREPRISE" || role === "SOUS_TRAITANT" || role === "COMMISSION_RELAIS";
   const canEntrepriseCheque = isEntreprise && chequeAttendu(u);
   // Nouvel ordre : débit avant le certificat (utilisationCircuit) ; l'ancien ordre se termine d'après `creditDebite`.
@@ -630,10 +637,10 @@ const UtilisationDetail = () => {
   const canDGTCPApurer = role === "DGTCP" && isTVA && u.statut === "QUITTANCE_DGI_ENREGISTREE";
   const myHasVisa = decisions.some(d => d.role === role && d.decision === "VISA");
   // Dossier débité : plus de rejet temporaire ni définitif (409 serveur).
-  const canRejetTemp = peutEtreRejete(u) && !myHasVisa && (role === "DGTCP" || (role === "DGD" && !circuitTresor)) && ["DEMANDEE", "EN_VERIFICATION", "EN_CONTROLE_DGD", "VISE", "VALIDEE", "A_RECONTROLER"].includes(u.statut);
+  const canRejetTemp = peutEtreRejete(u) && !myHasVisa && rejetTempAutorise(role, u);
   const canReject = peutEtreRejete(u) && ((!circuitTresor && role === "DGD" && isDouane && ["DEMANDEE", "EN_VERIFICATION", "A_RECONTROLER"].includes(u.statut)) ||
     (role === "DGTCP" && isTVA && ["DEMANDEE", "EN_VERIFICATION", "VALIDEE"].includes(u.statut)) ||
-    (circuitTresor && role === "DGTCP" && isDouane && ["DEMANDEE", "EN_VERIFICATION", "A_RECONTROLER", "EN_CORRECTION_DGD"].includes(u.statut)) ||
+    (circuitTresor && role === "DGTCP" && isDouane && ["EN_VERIFICATION", "EN_CORRECTION_DGD"].includes(u.statut)) ||
     (role === "DGTCP" && isDouane && ["VISE", "EN_CONTROLE_DGD", "CHEQUE_SAISI", "TRANSMISE_AU_PRESIDENT", "ENVOYEE_AU_TRESOR", "QUITTANCES_ENREGISTREES"].includes(u.statut)));
   const canDGDReVerify = !circuitTresor && role === "DGD" && isDouane && u.statut === "A_RECONTROLER";
   const canDGTCPReVerifyTVA = role === "DGTCP" && isTVA && u.statut === "A_RECONTROLER";
@@ -693,7 +700,7 @@ const UtilisationDetail = () => {
             )}
           </div>
           <Badge className={`text-sm px-3 py-1 ${STATUT_COLORS[u.statut]}`}>
-            {tUtilisationStatutContextualise(u.statut, { circuitTresor: u.circuitTresor })}
+            {tUtilisationStatutContextualise(u.statut, { circuitTresor: u.circuitTresor, type: u.type })}
           </Badge>
         </div>
 
@@ -722,6 +729,13 @@ const UtilisationDetail = () => {
             </div>
           </div>
         )}
+
+        {mentionsEtapesDirections(u).map((m) => (
+          <div key={m.cle} className={`rounded-lg border p-3 text-sm flex items-start gap-3 ${m.cle === "echeance_dgd" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}>
+            {m.cle === "echeance_dgd" ? <Clock className="h-5 w-5 shrink-0 mt-0.5" /> : <ShieldCheck className="h-5 w-5 shrink-0 mt-0.5" />}
+            <p>{t(`utilisations:etapes_directions.mentions.${m.cle}`, { date: formatDateTime(m.date), par: m.par })}</p>
+          </div>
+        ))}
 
         {informeSeulement && (
           <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm flex items-start gap-3 text-blue-900">
@@ -1287,7 +1301,7 @@ const UtilisationDetail = () => {
         )}
 
         {/* Actions */}
-        {(canDGDVerify || canDGDAnnoterEtViser || canDGDCorriger || canDGTCPPrendreEnChargeDouane || canDGTCPDemanderCorrection || canDGTCPValiderLiquidation || canDGTCPLiquider || canDGTCPVerifyTVA || canDGTCPValideTVA || canDGTCPApurer || canRejetTemp || canReject || canDGDReVerify || canDGTCPReVerifyTVA || canEntrepriseCheque || canDGTCPTransmettre || canEntrepriseCorriger || canDGTCPEnvoyerTresor || canDGTCPQuittances || !!clotureMode || canDGIQuittance) && (
+        {(canDGDVerify || canDGDAnnoterEtViser || canDGDCorriger || !!acteurDgd || !!acteurDgi || canDGTCPDemanderCorrection || canDGTCPValiderLiquidation || canDGTCPLiquider || canDGTCPVerifyTVA || canDGTCPValideTVA || canDGTCPApurer || canRejetTemp || canReject || canDGDReVerify || canDGTCPReVerifyTVA || canEntrepriseCheque || canDGTCPTransmettre || canEntrepriseCorriger || canDGTCPEnvoyerTresor || canDGTCPQuittances || !!clotureMode || canDGIQuittance) && (
           <Card>
             <CardHeader><CardTitle className="text-base">{t("utilisations:detail.actions_section")}</CardTitle></CardHeader>
             <CardContent>
@@ -1321,7 +1335,16 @@ const UtilisationDetail = () => {
                     setShowLiq(true);
                   }}><Landmark className="h-4 w-4 me-2" /> {t("utilisations:circuit_tresor.corriger_bulletin")}</Button>
                 )}
-                {canDGTCPPrendreEnChargeDouane && <Button onClick={() => handleStatut("EN_VERIFICATION")} disabled={actionLoading}>{actionLoading && <Loader2 className="h-4 w-4 animate-spin me-2" />} {t("utilisations:actions.prendre_en_charge")}</Button>}
+                {acteurDgd && (
+                  <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setEtapeDirection("validation_dgd")}>
+                    <ShieldCheck className="h-4 w-4 me-2" /> {t("utilisations:etapes_directions.validation_dgd.bouton")}
+                  </Button>
+                )}
+                {acteurDgi && (
+                  <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setEtapeDirection("visa_dgi")}>
+                    <ShieldCheck className="h-4 w-4 me-2" /> {t("utilisations:etapes_directions.visa_dgi.bouton")}
+                  </Button>
+                )}
                 {canDGTCPValiderLiquidation && (
                   <Button className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setConfirmGeste("VALIDER_LIQUIDATION_TRESOR")} disabled={actionLoading}>
                     <ShieldCheck className="h-4 w-4 me-2" /> {t("utilisations:circuit_tresor.valider_liquidation")}
@@ -1490,6 +1513,22 @@ const UtilisationDetail = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Circuit « Trésor » : validation du bulletin par la Douane, visa de la liquidation TVA par la DGI */}
+      {etapeDirection && acteurEtapeOuverte && (
+        <EtapeDirectionDialog
+          etape={etapeDirection}
+          acteur={acteurEtapeOuverte}
+          utilisation={u}
+          onClose={() => setEtapeDirection(null)}
+          onDone={(next) => {
+            setEtapeDirection(null);
+            setUtil((cur) => (cur ? { ...cur, ...next } : next));
+            toast({ title: tSuccess(), description: t(`utilisations:etapes_directions.${etapeDirection}.fait`) });
+            void fetchAll();
+          }}
+        />
+      )}
 
       {/* Correction des montants par le Président, avant l'émission (crédit déjà débité) */}
       {montantsOpen && (

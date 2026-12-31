@@ -341,13 +341,25 @@ export interface UtilisationCreditDto {
    */
   creditDebite?: boolean;
   /**
-   * Circuit « Trésor » : la DGTCP instruit seule (la Douane corrige sur demande) et génère le
-   * certificat que le Président signe. Faux pour les dossiers déposés avant ce circuit.
+   * Circuit « Trésor » : la Douane valide d'abord le bulletin (48 h), la DGI vise la liquidation de
+   * TVA ; la DGTCP instruit, liquide et génère le certificat que le Président signe. Faux pour les
+   * dossiers déposés avant ce circuit.
    */
   circuitTresor?: boolean;
   /** Circuit « Trésor » : motif et date de la dernière demande de correction adressée à la Douane. */
   motifCorrectionDgd?: string | null;
   dateDemandeCorrectionDgd?: string | null;
+  /**
+   * Circuit « Trésor », douane : échéance de la validation du bulletin par la DGD (présente pendant
+   * l'attente seulement ; au-delà, le système valide seul), puis date, auteur et caractère automatique.
+   */
+  dateLimiteValidationDgd?: string | null;
+  dateValidationDgd?: string | null;
+  validationDgdPar?: string | null;
+  validationDgdAutomatique?: boolean | null;
+  /** Circuit « Trésor », TVA intérieure : visa de la liquidation par la DGI (statut VISE). */
+  dateVisaDgi?: string | null;
+  visaDgiPar?: string | null;
   /** Montant imputé avant la correction du Président (null sans correction). */
   montantImputeAvantModification?: number | null;
   motifModificationPresident?: string | null;

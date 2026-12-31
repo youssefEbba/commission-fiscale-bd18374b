@@ -52,13 +52,13 @@ describe("corps de la décision", () => {
 });
 
 describe("crédits retenus et suite du circuit", () => {
-  it("un crédit extérieur ramené à zéro fait passer le document pré-visa à la DGI", () => {
+  it("un crédit extérieur ramené à zéro laisse l'offre fiscale corrigée à la DGD (note du 23/12/2026)", () => {
     const demande = {
       creditExterieur: 0, creditInterieur: 450, creditExterieurDeclare: 1000, creditInterieurDeclare: 500,
       modeleFiscal: { recapitulatif: { creditExterieur: 1000, creditInterieur: 500 } },
     };
     expect(resolveCredits(demande)).toEqual({ creditExterieur: 0, creditInterieur: 450 });
-    expect(requiredPreVisaDocCorrection("DGI", resolveCredits(demande))).toBe("CREDIT_INTERIEUR");
-    expect(requiredPreVisaDocCorrection("DGD", resolveCredits(demande))).toBeNull();
+    expect(requiredPreVisaDocCorrection("DGD", resolveCredits(demande))).toBe("OFFRE_FISCALE_CORRIGEE");
+    expect(requiredPreVisaDocCorrection("DGI", resolveCredits(demande))).toBeNull();
   });
 });

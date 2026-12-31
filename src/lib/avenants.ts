@@ -94,7 +94,7 @@ export type AvenantGesteMode = "direct" | "admin" | null;
 
 export interface AvenantActions {
   priseEnCharge: AvenantGesteMode;
-  /** Rejet à l'examen (DGTCP) ou à la validation (Président / administrateur). */
+  /** Rejet à la validation seulement (Président, ou administrateur avec motif) — note du 23/12/2026. */
   rejet: AvenantGesteMode;
   validation: AvenantGesteMode;
   application: boolean;
@@ -107,7 +107,6 @@ export function avenantActions(a: Pick<AvenantDto, "statut" | "demandeCorrection
     return {
       ...none,
       priseEnCharge: has("modification.dgtcp.analyze") ? "direct" : admin ? "admin" : null,
-      rejet: has("modification.dgtcp.analyze") ? "direct" : null,
     };
   }
   // Une fois la demande de correction créée (avenant financier), c'est elle qui décide de la suite.

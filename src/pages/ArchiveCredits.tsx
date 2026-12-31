@@ -12,6 +12,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArchiveCreateDialog, type ArchiveCreateInitial, type ArchiveCreateKind } from "@/components/archive/ArchiveCreateDialog";
 import { ArchiveSoldesTable, ArchiveUtilisationsTable } from "@/components/archive/ArchiveReleveTables";
+import { RepriseSituation } from "@/components/archive/RepriseSituation";
 import { ArchiveLotsTab } from "@/components/archive/ArchiveLotsTab";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -544,16 +545,20 @@ const ArchiveCreditUnique = () => {
   );
 };
 
-type Onglet = "unique" | "periode";
+type Onglet = "reprise" | "unique" | "periode";
 
 /** Reprise d'un crédit seul : désactivée pour le moment, seule la reprise par fichier de période est ouverte. */
 export const REPRISE_UN_CREDIT_ACTIVE = false;
 
-/** Reprise d'archive : relevé unitaire ou fichier de période (lots), côte à côte. */
+/**
+ * Reprise d'archive : « Reprendre la situation » (le fichier entier en une action) d'abord ;
+ * l'analyse crédit par crédit (lots) et le relevé unitaire restent accessibles en second.
+ */
 const ArchiveCredits = () => {
   const { t } = useTranslation(["archive", "common"]);
   const [params, setParams] = useSearchParams();
-  const onglet: Onglet = !REPRISE_UN_CREDIT_ACTIVE || params.get("onglet") === "periode" ? "periode" : "unique";
+  const demande = params.get("onglet");
+  const onglet: Onglet = demande === "periode" ? "periode" : demande === "unique" && REPRISE_UN_CREDIT_ACTIVE ? "unique" : "reprise";
 
   return (
     <DashboardLayout>
@@ -563,16 +568,18 @@ const ArchiveCredits = () => {
             <Archive className="h-6 w-6 text-primary" />
             {t("archive:title")}
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">{onglet === "periode" ? t("archive:lots.subtitle") : t("archive:subtitle")}</p>
+          <p className="text-sm text-muted-foreground mt-1">{onglet === "periode" ? t("archive:lots.subtitle") : onglet === "reprise" ? t("archive:reprise.sous_titre") : t("archive:subtitle")}</p>
         </div>
-        <Tabs value={onglet} onValueChange={(v) => setParams(v === "periode" ? { onglet: "periode" } : {}, { replace: true })}>
+        <Tabs value={onglet} onValueChange={(v) => setParams(v === "reprise" ? {} : { onglet: v }, { replace: true })}>
           <TabsList>
+            <TabsTrigger value="reprise">{t("archive:tabs.reprise")}</TabsTrigger>
+            <TabsTrigger value="periode">{t("archive:tabs.periode")}</TabsTrigger>
             <TabsTrigger value="unique" disabled={!REPRISE_UN_CREDIT_ACTIVE} title={REPRISE_UN_CREDIT_ACTIVE ? undefined : t("archive:tabs.unique_desactive")}>
               {t("archive:tabs.unique")}
               {!REPRISE_UN_CREDIT_ACTIVE && <span className="ms-1 text-xs text-muted-foreground">({t("archive:tabs.unique_desactive")})</span>}
             </TabsTrigger>
-            <TabsTrigger value="periode">{t("archive:tabs.periode")}</TabsTrigger>
           </TabsList>
+          <TabsContent value="reprise" className="mt-6"><RepriseSituation /></TabsContent>
           {REPRISE_UN_CREDIT_ACTIVE && <TabsContent value="unique" className="mt-6"><ArchiveCreditUnique /></TabsContent>}
           <TabsContent value="periode" className="mt-6"><ArchiveLotsTab /></TabsContent>
         </Tabs>

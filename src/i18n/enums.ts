@@ -31,16 +31,16 @@ export const tStatutUtilisation = (v?: string | null) => tEnum("statut_utilisati
  */
 export const tUtilisationStatutContextualise = (
   statut?: string | null,
-  opts?: { parTransfert?: boolean | null; circuitTresor?: boolean | null },
+  opts?: { parTransfert?: boolean | null; circuitTresor?: boolean | null; type?: string | null },
 ): string => {
   if (statut === "CLOTUREE" && opts?.parTransfert === true) {
     const k = "utilisations:statut.cloturee_transfert";
     const r = traduire(k);
     if (r) return r;
   }
-  // Circuit « Trésor » : la liquidation est validée par le Trésor, pas visée par la Douane.
+  // Circuit « Trésor » : en douane, la liquidation est validée par le Trésor ; en TVA, VISE est le visa de la DGI.
   if (statut === "VISE" && opts?.circuitTresor === true) {
-    const r = traduire("utilisations:statut.vise_tresor");
+    const r = traduire(opts.type === "TVA_INTERIEURE" ? "utilisations:statut.vise_dgi" : "utilisations:statut.vise_tresor");
     if (r) return r;
   }
   return tStatutUtilisation(statut);

@@ -2,7 +2,7 @@
 // « Demandes » regroupe les dépôts : correction, mise en place, utilisations et transferts.
 import type { ElementType } from "react";
 import {
-  Archive, ArrowRightLeft, Award, Coins, BarChart3, Briefcase, Building2, ClipboardList, FilePen, FileText, FlaskConical, FolderOpen, Gavel, Handshake, Landmark, LayoutDashboard, PenLine, PieChart, ScrollText, Settings, Smile, Tag, UserCheck, UserPlus, Users,
+  Archive, ArrowRightLeft, Award, Coins, BarChart3, Briefcase, Building2, ClipboardList, FilePen, FileText, FlaskConical, FolderOpen, Gavel, Handshake, Landmark, LayoutDashboard, Link2, PenLine, PieChart, ScrollText, Settings, Smile, Tag, UserCheck, UserPlus, Users,
 } from "lucide-react";
 import type { AppRole } from "@/contexts/AuthContext";
 import { AI_SERVICE_ACTIF } from "@/lib/apiConfig";
@@ -58,6 +58,8 @@ export const NAV_ENTRIES: NavEntry[] = [
   },
   { labelKey: "representants", href: "/dashboard/delegues", icon: UserPlus, roles: ["AUTORITE_CONTRACTANTE"] },
   { labelKey: "certificats", href: "/dashboard/certificats", icon: Award, roles: ["AUTORITE_CONTRACTANTE", "AUTORITE_UPM", "AUTORITE_UEP", "ENTREPRISE", "DGD", "DGI", "DGB", "DGTCP", "PRESIDENT", "ADMIN_SI"] },
+  // Reprise 2026 : crédits repris auxquels il manque une entité (entreprise, autorité, convention, marché).
+  { labelKey: "credits_a_rattacher", href: "/dashboard/archive/rattachements", icon: Link2, roles: ["DGTCP", "PRESIDENT", "ADMIN_SI"], permission: "archive.rattacher" },
   // Simulation : seulement si le service d'analyse est installé (VITE_AI_SERVICE_URL).
   ...(AI_SERVICE_ACTIF
     ? [{ labelKey: "simulation", href: "/dashboard/simulation", icon: FlaskConical, roles: ["ENTREPRISE", "ADMIN_SI"] } as NavItem]

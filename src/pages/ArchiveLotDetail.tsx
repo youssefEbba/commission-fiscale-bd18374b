@@ -704,6 +704,12 @@ function CreditRow({ n, credit: c, checked, disabled, onCheck, onOpen }: {
       <TableCell>
         <div className="flex flex-wrap gap-1">
           {(c.manquants ?? []).map((m) => <Badge key={m} variant="outline" className="text-[10px] font-normal">{t(`lots.manquant.${m}`)}</Badge>)}
+          {/* Entités à rattacher plus tard : information, jamais une erreur. */}
+          {(c.entitesManquantes ?? []).filter((e) => !(c.manquants ?? []).includes(e)).map((e) => (
+            <Badge key={`plus-tard-${e}`} variant="outline" className="text-[10px] font-normal border-sky-300 text-sky-800 dark:text-sky-200" title={t("reprise.plus_tard_aide")}>
+              {t("reprise.plus_tard", { entite: t(`reprise.entite.${e}`) })}
+            </Badge>
+          ))}
         </div>
       </TableCell>
     </TableRow>

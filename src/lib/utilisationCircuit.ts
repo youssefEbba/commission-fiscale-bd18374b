@@ -5,11 +5,13 @@
 //            → TRANSMISE_AU_PRESIDENT → CERTIFICAT_EMIS → CLOTUREE.
 // Dossiers déjà engagés dans l'ancien ordre (certificat avant débit) : `creditDebite` faux à
 // TRANSMISE_AU_PRESIDENT / CERTIFICAT_EMIS — ils terminent émission → Trésor/DGI → débit.
-// Circuit « Trésor » (dossiers déposés depuis décembre 2026, `circuitTresor`) : la DGTCP instruit
-// seule. Douane : DEMANDEE → EN_VERIFICATION (DGTCP) ⇄ EN_CORRECTION_DGD (sur demande) → VISE
-// (liquidation validée) → [CHEQUE_SAISI si part à payer] → QUITTANCES_ENREGISTREES → LIQUIDEE
-// → TRANSMISE_AU_PRESIDENT (certificat généré par la DGTCP) → CERTIFICAT_EMIS. TVA : la quittance
-// DGI est saisie par la DGTCP. Les membres sont seulement notifiés.
+// Circuit « Trésor » (dossiers déposés depuis décembre 2026, `circuitTresor`), note de service du
+// 23/12/2026. Douane : DEMANDEE → validation du bulletin par la DGD (48 h, sinon automatique)
+// → EN_VERIFICATION (DGTCP) ⇄ EN_CORRECTION_DGD (sur demande) → VISE (liquidation validée)
+// → [CHEQUE_SAISI si part à payer] → QUITTANCES_ENREGISTREES → LIQUIDEE → TRANSMISE_AU_PRESIDENT
+// (certificat généré par la DGTCP) → CERTIFICAT_EMIS. Un rejet temporaire résolu ramène le dossier
+// devant la Douane (A_RECONTROLER, nouveau délai). TVA : DEMANDEE → EN_VERIFICATION → VALIDEE
+// (DGTCP) → visa de la DGI → VISE → quittance DGI saisie par la DGTCP → APUREE. DGB notifiée.
 // Règles d'écran seulement : le serveur reste l'autorité (403 / 400 / 409).
 import type { UtilisationCreditDto } from "@/lib/api";
 
@@ -17,6 +19,9 @@ export type CircuitUtilisation = Pick<
   UtilisationCreditDto,
   "type" | "statut" | "creditDebite" | "numeroCertificatUtilisation" | "dateCertificatUtilisation"
 > & Partial<Pick<UtilisationCreditDto, "circuitTresor" | "totalAPayer">>;
+
+type Role = string | null | undefined;
+type HasPermission = (permission: string) => boolean;
 
 const isDouane = (u: CircuitUtilisation) => u.type === "DOUANIER";
 const isTVA = (u: CircuitUtilisation) => u.type === "TVA_INTERIEURE";
@@ -33,15 +38,63 @@ export const isAncienOrdre = (u: CircuitUtilisation) =>
   ((isDouane(u) && (u.statut === "TRANSMISE_AU_PRESIDENT" || u.statut === "CERTIFICAT_EMIS")) ||
     (isTVA(u) && u.statut === "CERTIFICAT_EMIS"));
 
-/** Dossier du circuit « Trésor » : la DGTCP instruit seule, les autres membres sont notifiés. */
+/** Dossier du circuit « Trésor » : Douane (bulletin) ou DGI (visa TVA), puis la DGTCP instruit ; la DGB est notifiée. */
 export const estCircuitTresor = (u: Pick<UtilisationCreditDto, "circuitTresor">) => u.circuitTresor === true;
 
 /** Une part du bulletin reste à payer par l'entreprise (chèque certifié). */
 const partAPayer = (u: CircuitUtilisation) => Number(u.totalAPayer ?? 0) > 0;
 
-/** Circuit « Trésor », DGTCP : prise en charge du dossier douane (ou reprise après un rejet résolu). */
-export const peutPrendreEnChargeTresor = (u: CircuitUtilisation) =>
+/**
+ * Circuit « Trésor », douane : le bulletin attend la validation de la DGD (dépôt, ou retour après
+ * un rejet temporaire résolu). Aucune action de la DGTCP à ce stade (409 serveur).
+ */
+export const attenteValidationDgd = (u: CircuitUtilisation) =>
   estCircuitTresor(u) && isDouane(u) && (u.statut === "DEMANDEE" || u.statut === "A_RECONTROLER");
+
+/** Circuit « Trésor », TVA : la liquidation validée par la DGTCP attend le visa de la DGI. */
+export const attenteVisaDgi = (u: CircuitUtilisation) =>
+  estCircuitTresor(u) && isTVA(u) && u.statut === "VALIDEE";
+
+/** Qui pose l'étape : la direction elle-même, ou l'administrateur qui la supplée (motif obligatoire). */
+export type ActeurEtape = "direction" | "admin";
+
+const acteurEtape = (role: Role, hasPermission: HasPermission, direction: string, permission: string): ActeurEtape | null => {
+  if (role === direction && hasPermission(permission)) return "direction";
+  if (role === "ADMIN_SI" && hasPermission("utilisation.admin_override")) return "admin";
+  return null;
+};
+
+/** « Valider le bulletin » (POST /validation-dgd) : DGD, ou ADMIN_SI avec motif. */
+export const acteurValidationDgd = (role: Role, hasPermission: HasPermission, u: CircuitUtilisation): ActeurEtape | null =>
+  attenteValidationDgd(u) ? acteurEtape(role, hasPermission, "DGD", "utilisation.douane.dgd.quittance.visa") : null;
+
+/** « Viser la liquidation » (POST /visa-dgi) : DGI, ou ADMIN_SI avec motif. */
+export const acteurVisaDgi = (role: Role, hasPermission: HasPermission, u: CircuitUtilisation): ActeurEtape | null =>
+  attenteVisaDgi(u) ? acteurEtape(role, hasPermission, "DGI", "utilisation.interieur.dgi.decision") : null;
+
+/** Motif de l'étape : facultatif pour la direction, obligatoire quand l'administrateur la supplée. */
+export const motifEtapeValide = (acteur: ActeurEtape, motif: string) => acteur === "direction" || motif.trim().length > 0;
+
+/** Corps de POST /validation-dgd et /visa-dgi : `{motif}` seulement s'il est saisi. */
+export const corpsEtapeDirection = (motif: string): { motif?: string } => {
+  const m = motif.trim();
+  return m ? { motif: m } : {};
+};
+
+const STATUTS_REJET_TEMP: readonly string[] = ["DEMANDEE", "EN_VERIFICATION", "EN_CONTROLE_DGD", "VISE", "VALIDEE", "A_RECONTROLER"];
+
+/**
+ * Direction pouvant poser un rejet temporaire (hors dossier débité et visa déjà posé, vérifiés par l'écran).
+ * Ancien circuit : DGTCP et DGD. Circuit « Trésor » : la DGD seule pendant l'attente de sa validation,
+ * la DGI (avec la DGTCP) pendant l'attente de son visa, la DGTCP ensuite.
+ */
+export function rejetTempAutorise(role: Role, u: CircuitUtilisation): boolean {
+  if (!STATUTS_REJET_TEMP.includes(u.statut)) return false;
+  if (!estCircuitTresor(u)) return role === "DGTCP" || role === "DGD";
+  if (attenteValidationDgd(u)) return role === "DGD";
+  if (attenteVisaDgi(u)) return role === "DGI" || role === "DGTCP";
+  return role === "DGTCP";
+}
 
 /** Circuit « Trésor », DGTCP : demander une correction à la Douane, pendant l'instruction. */
 export const peutDemanderCorrectionDgd = (u: CircuitUtilisation) =>
@@ -67,10 +120,15 @@ export const peutEnvoyerTresor = (u: CircuitUtilisation) =>
   !estCircuitTresor(u) &&
   isDouane(u) && (u.statut === "CHEQUE_SAISI" || (u.statut === "CERTIFICAT_EMIS" && !isCreditDebite(u)));
 
-/** DGI « Quittance » : après validation (ou modification avant l'apurement), ou certificat émis de l'ancien ordre. */
-export const peutDeposerQuittanceDgi = (u: CircuitUtilisation) =>
-  isTVA(u) &&
-  (u.statut === "VALIDEE" || u.statut === "QUITTANCE_DGI_ENREGISTREE" || (u.statut === "CERTIFICAT_EMIS" && !isCreditDebite(u)));
+/**
+ * Quittance DGI : après validation (ou modification avant l'apurement), ou certificat émis de l'ancien ordre.
+ * Circuit « Trésor » : saisie par la DGTCP une fois la liquidation visée par la DGI (VISE ; 409 à VALIDEE).
+ */
+export const peutDeposerQuittanceDgi = (u: CircuitUtilisation) => {
+  if (!isTVA(u)) return false;
+  if (estCircuitTresor(u)) return u.statut === "VISE" || u.statut === "QUITTANCE_DGI_ENREGISTREE";
+  return u.statut === "VALIDEE" || u.statut === "QUITTANCE_DGI_ENREGISTREE" || (u.statut === "CERTIFICAT_EMIS" && !isCreditDebite(u));
+};
 
 /**
  * DGTCP « Transmettre au Président » : une fois le crédit débité, si le certificat n'est pas déjà émis.
@@ -135,15 +193,49 @@ export function etapeSuivante(u: CircuitUtilisation): string | null {
 
 function etapeSuivanteCircuitTresor(u: CircuitUtilisation): string | null {
   const s = u.statut;
+  if (attenteValidationDgd(u)) return "tresor_attente_validation_dgd";
   if (s === "DEMANDEE" || s === "A_RECONTROLER") return "tresor_attente_prise_en_charge";
   if (s === "EN_CORRECTION_DGD") return "tresor_attente_correction_dgd";
   if (s === "EN_VERIFICATION") return isDouane(u) ? "tresor_attente_validation_liquidation" : "tresor_attente_validation_tva";
   if (isDouane(u) && s === "VISE") return partAPayer(u) ? "tresor_attente_cheque" : "tresor_attente_quittances";
   if (isDouane(u) && s === "CHEQUE_SAISI") return "tresor_attente_quittances";
-  if (isTVA(u) && s === "VALIDEE") return "tresor_attente_quittance_dgi";
+  if (attenteVisaDgi(u)) return "tresor_attente_visa_dgi";
+  if (isTVA(u) && s === "VISE") return "tresor_attente_quittance_dgi";
   if ((isDouane(u) && s === "LIQUIDEE") || (isTVA(u) && s === "APUREE")) return "tresor_attente_generation_certificat";
   if (s === "TRANSMISE_AU_PRESIDENT") return "tresor_attente_signature";
   return null;
+}
+
+export type EtapesDirectionsSource = CircuitUtilisation & Partial<Pick<UtilisationCreditDto,
+  "dateLimiteValidationDgd" | "dateValidationDgd" | "validationDgdPar" | "validationDgdAutomatique" | "dateVisaDgi" | "visaDgiPar">>;
+
+/** Mention d'une étape de direction (`utilisations:etapes_directions.<cle>`), dates brutes à formater par l'écran. */
+export interface MentionEtapeDirection {
+  cle: "echeance_dgd" | "validee_dgd" | "validee_dgd_sans_auteur" | "validee_dgd_auto" | "visee_dgi" | "visee_dgi_sans_auteur";
+  date: string;
+  par?: string;
+}
+
+/**
+ * Circuit « Trésor » : échéance de la Douane pendant l'attente, puis validation du bulletin
+ * (par la Douane ou automatique après 48 h) et visa de la DGI. Lu tel que le serveur l'envoie.
+ */
+export function mentionsEtapesDirections(u: EtapesDirectionsSource): MentionEtapeDirection[] {
+  if (!estCircuitTresor(u)) return [];
+  const out: MentionEtapeDirection[] = [];
+  if (attenteValidationDgd(u)) {
+    if (u.dateLimiteValidationDgd) out.push({ cle: "echeance_dgd", date: u.dateLimiteValidationDgd });
+  } else if (isDouane(u) && u.dateValidationDgd) {
+    if (u.validationDgdAutomatique === true) out.push({ cle: "validee_dgd_auto", date: u.dateValidationDgd });
+    else if (u.validationDgdPar) out.push({ cle: "validee_dgd", date: u.dateValidationDgd, par: u.validationDgdPar });
+    else out.push({ cle: "validee_dgd_sans_auteur", date: u.dateValidationDgd });
+  }
+  if (isTVA(u) && u.dateVisaDgi) {
+    out.push(u.visaDgiPar
+      ? { cle: "visee_dgi", date: u.dateVisaDgi, par: u.visaDgiPar }
+      : { cle: "visee_dgi_sans_auteur", date: u.dateVisaDgi });
+  }
+  return out;
 }
 
 // ---- Correction des montants par le Président (PATCH /montants-president) ----

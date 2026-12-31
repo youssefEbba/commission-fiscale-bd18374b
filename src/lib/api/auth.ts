@@ -95,7 +95,8 @@ export const authApi = {
   login: (data: LoginRequest) => apiFetch<LoginResponse>("/auth/login", { method: "POST", body: data }),
   me: () => apiFetch<Record<string, unknown>>("/auth/me"),
   passwordResetRequest: (email: string) =>
-    apiFetch<{ message: string }>("/auth/password-reset/request", { method: "POST", body: { email } }),
+    // Route publique : sans jeton, pour qu'un jeton périmé resté dans le navigateur ne renvoie pas vers la connexion.
+    apiFetch<{ message: string }>("/auth/password-reset/request", { method: "POST", body: { email }, noAuth: true, skipAuthRedirect: true }),
 };
 
 export interface UpdateUtilisateurRequest {

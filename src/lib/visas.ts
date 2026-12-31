@@ -4,7 +4,7 @@
  * Règles métier (source de vérité back-end) :
  *  - `creditInterieur` = 0  → DGI hors workflow (pas de visa, pas d'onglet, pas de file)
  *  - `creditExterieur` = 0  → DGD hors workflow
- *  - Correction    : DGTCP + DGB toujours requis (+ DGD / DGI selon crédits)
+ *  - Correction    : les 4 directions visent toujours, la DGD en premier (note du 23/12/2026)
  *  - Mise en place : DGTCP toujours requis (+ DGI / DGD selon crédits) puis Président
  *  - Ancien dossier sans crédits renseignés → rétrocompat : tous les organismes requis.
  */
@@ -58,47 +58,66 @@ function isLegacy(d?: CreditsSource | null): boolean {
   return !hasCreditInterieur(d) && !hasCreditExterieur(d);
 }
 
+/** Visa déjà posé sur la demande (pour l'exception des dossiers engagés avant la note du 23/12/2026). */
+export interface VisaCorrectionPose {
+  role?: string | null;
+  decision?: string | null;
+  creditInterieurRetenu?: number | null;
+}
+
+/**
+ * Exception de la note du 23/12/2026 : la DGI a déjà visé en premier en saisissant le crédit
+ * intérieur retenu (ancienne règle « crédit extérieur nul ») — la demande termine dans cet ordre.
+ */
+export function correctionAncienOrdreDgi(decisions?: readonly VisaCorrectionPose[] | null): boolean {
+  return !!decisions?.some((d) => d.role === "DGI" && d.decision === "VISA" && d.creditInterieurRetenu != null);
+}
+
 /**
  * Organismes dont le visa est requis pour la CORRECTION, dans l'ordre du circuit.
- * Les 4 acteurs visent TOUJOURS, quels que soient les montants. L'ordre affiché suit celui du
- * serveur : d'abord le premier viseur (DGD si crédit extérieur, sinon DGI), puis l'autre, la DGB,
- * et le Trésor (DGTCP) en dernier, juste avant le Président.
+ * Les 4 acteurs visent TOUJOURS : la DGD en premier, puis la DGI, la DGB, et le Trésor (DGTCP) en
+ * dernier, juste avant le Président. Repli local : l'écran lit d'abord `GET /visas`.
  */
-export function requiredVisasCorrection(d?: CreditsSource | null): VisaOrg[] {
-  return firstVisaRoleCorrection(d) === "DGI"
+export function requiredVisasCorrection(
+  d?: CreditsSource | null,
+  decisions?: readonly VisaCorrectionPose[] | null,
+): VisaOrg[] {
+  return firstVisaRoleCorrection(d, decisions) === "DGI"
     ? ["DGI", "DGD", "DGB", "DGTCP"]
     : ["DGD", "DGI", "DGB", "DGTCP"];
 }
 
 /**
- * Document à uploader avant de pouvoir viser (correction), conditionné par les montants :
- *  - DGD : « Offre fiscale corrigée » si creditExterieur > 0
- *  - DGI : « Crédit intérieur » si creditExterieur == 0 ET creditInterieur > 0
- *  - DGTCP / DGB : aucun
+ * Document à déposer avant de viser (correction) — repli quand `codeDocumentRequis` est illisible :
+ *  - DGD : « Offre fiscale corrigée », toujours (avec les crédits retenus, même un crédit intérieur seul)
+ *  - DGI / DGTCP / DGB : aucun
+ * Exception (DGI déjà visée avec crédit intérieur retenu) : ancienne règle par les montants.
  */
 export function requiredPreVisaDocCorrection(
   role: string | null | undefined,
   d: CreditsSource | null | undefined,
+  decisions?: readonly VisaCorrectionPose[] | null,
 ): string | null {
-  const ext = hasCreditExterieur(d);
-  const int = hasCreditInterieur(d);
-  if (role === "DGD") return ext ? "OFFRE_FISCALE_CORRIGEE" : null;
-  if (role === "DGI") return !ext && int ? "CREDIT_INTERIEUR" : null;
-  return null;
+  if (correctionAncienOrdreDgi(decisions)) {
+    const ext = hasCreditExterieur(d);
+    if (role === "DGD") return ext ? "OFFRE_FISCALE_CORRIGEE" : null;
+    if (role === "DGI") return !ext && hasCreditInterieur(d) ? "CREDIT_INTERIEUR" : null;
+    return null;
+  }
+  return role === "DGD" ? "OFFRE_FISCALE_CORRIGEE" : null;
 }
 
 /**
- * Rôle devant apposer son visa EN PREMIER pour la correction.
- * Règle : celui qui a un document pré-visa à fournir.
- *  - creditExterieur > 0            → DGD
- *  - creditExterieur == 0 && int > 0 → DGI
- *  - sinon                          → aucun (pas d'ordre imposé)
- * Les deux cas sont mutuellement exclusifs.
+ * Rôle devant apposer son visa EN PREMIER pour la correction — repli quand
+ * `visaPrealableManquant` est illisible : la DGD, toujours ; la DGI seulement pour une demande
+ * qu'elle a déjà visée en premier selon l'ancienne règle.
  */
-export function firstVisaRoleCorrection(d: CreditsSource | null | undefined): VisaOrg | null {
-  if (hasCreditExterieur(d)) return "DGD";
-  if (hasCreditInterieur(d)) return "DGI";
-  return null;
+export function firstVisaRoleCorrection(
+  d: CreditsSource | null | undefined,
+  decisions?: readonly VisaCorrectionPose[] | null,
+): VisaOrg | null {
+  if (correctionAncienOrdreDgi(decisions) && !hasCreditExterieur(d)) return "DGI";
+  return "DGD";
 }
 
 

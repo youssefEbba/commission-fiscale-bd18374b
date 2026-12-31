@@ -19,6 +19,7 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { EntrepriseARattacher, RattachementBadge } from "@/components/archive/EntrepriseARattacher";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -181,7 +182,10 @@ const Certificats = () => {
               <Badge variant="outline" className="ms-2 text-[10px]">{t("certificats:list.badge.sous_traite")}</Badge>
             )}
           </TableCell>
-          <TableCell className="max-w-[200px] truncate">{c.entrepriseRaisonSociale || c.entrepriseNom || "—"}</TableCell>
+          <TableCell className="max-w-[200px]">
+            <div className="truncate"><EntrepriseARattacher credit={c} /></div>
+            <RattachementBadge credit={c} />
+          </TableCell>
           <TableCell className="max-w-[200px] truncate" title={c.marcheIntitule || undefined}>{c.marcheNumero || c.marcheReference || c.marcheIntitule || "—"}</TableCell>
           <TableCell className="text-end whitespace-nowrap">{formatAmount(c.montantCordon ?? c.montantDouane)}</TableCell>
           <TableCell className="text-end whitespace-nowrap">{formatAmount(c.montantTVAInterieure ?? c.montantInterieur)}</TableCell>

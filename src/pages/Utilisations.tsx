@@ -1,7 +1,8 @@
 import { UTILISATION_STATUT_COLORS } from "@/lib/statutColors";
 import { peutSoumettreUtilisation } from "@/lib/droitsUtilisation";
 import { useEffect, useRef, useState } from "react";
-import { isUtilisationAControler } from "@/lib/utilisationQueues";
+import { creditUtilisable } from "@/lib/archiveReprise";
+import { isUtilisationAControler, isUtilisationAValiderDgd, isUtilisationAViserDgi } from "@/lib/utilisationQueues";
 import { RowNumberHead, RowNumberCell } from "@/components/ui/row-number";
 import { GedPiecesChecklist } from "@/components/documents/GedPiecesChecklist";
 import { Link, useNavigate } from "react-router-dom";
@@ -84,7 +85,8 @@ const Utilisations = () => {
   const { toast } = useToast();
   const { t } = useTranslation(["utilisations", "common", "errors"]);
   // CLOTUREE → « Clôturée » ; « (transfert) » seulement pour une clôture liée à un transfert (cf. tUtilisationStatutContextualise).
-  const tStatutContextuel = (statut: UtilisationStatut, _type?: UtilisationType): string => tUtilisationStatutContextualise(statut);
+  const tStatutContextuel = (u: Pick<UtilisationCreditDto, "statut" | "type" | "circuitTresor">): string =>
+    tUtilisationStatutContextualise(u.statut, { circuitTresor: u.circuitTresor, type: u.type });
   const titleKey = `utilisations:list.title_by_role.${role}`;
   const pageTitleLabel = role ? (t(titleKey, { defaultValue: "" }) || t("utilisations:list.title")) : t("utilisations:list.title");
   usePageTitle("utilisations:list.title");
@@ -446,6 +448,11 @@ const Utilisations = () => {
       toast({ title: errorTitle(), description: t("utilisations:toast.cert_required"), variant: "destructive" });
       return;
     }
+    const credit = certificats.find((c) => c.id === form.certificatCreditId);
+    if (editingId == null && credit && !creditUtilisable(credit)) {
+      toast({ title: errorTitle(), description: t("archive:reprise.utilisation_bloquee"), variant: "destructive" });
+      return;
+    }
     if (createType === "DOUANIER" && transferredCertIds.has(form.certificatCreditId)) {
       toast({
         title: t("utilisations:toast.douane_blocked_title"),
@@ -647,7 +654,9 @@ const Utilisations = () => {
       correspondReference(u, search);
     const matchStatut = filterStatut === "ALL" || u.statut === filterStatut ||
       (filterStatut === "A_EMETTRE" && isAEmettre(u)) ||
-      (filterStatut === "A_CONTROLER" && isUtilisationAControler(u));
+      (filterStatut === "A_CONTROLER" && isUtilisationAControler(u)) ||
+      (filterStatut === "A_VALIDER_DGD" && isUtilisationAValiderDgd(u)) ||
+      (filterStatut === "A_VISER_DGI" && isUtilisationAViserDgi(u));
     const matchTab = tab === "all" ||
       (tab === "DOUANIER" && u.type === "DOUANIER") ||
       (tab === "TVA_INTERIEURE" && u.type === "TVA_INTERIEURE") ||
@@ -728,6 +737,16 @@ const Utilisations = () => {
               {t("utilisations:transmission_president.queue_filter")} ({data.filter(isUtilisationAControler).length})
             </Button>
           )}
+          {(role === "DGD" || role === "ADMIN_SI") && (
+            <Button variant={filterStatut === "A_VALIDER_DGD" ? "default" : "outline"} onClick={() => setFilterStatut(filterStatut === "A_VALIDER_DGD" ? "ALL" : "A_VALIDER_DGD")}>
+              {t("utilisations:etapes_directions.file_dgd")} ({data.filter(isUtilisationAValiderDgd).length})
+            </Button>
+          )}
+          {(role === "DGI" || role === "ADMIN_SI") && (
+            <Button variant={filterStatut === "A_VISER_DGI" ? "default" : "outline"} onClick={() => setFilterStatut(filterStatut === "A_VISER_DGI" ? "ALL" : "A_VISER_DGI")}>
+              {t("utilisations:etapes_directions.file_dgi")} ({data.filter(isUtilisationAViserDgi).length})
+            </Button>
+          )}
           <Select value={filterStatut} onValueChange={setFilterStatut}>
             <SelectTrigger className="w-48" aria-label={t("utilisations:list.columns.statut")}>
               <Filter className="h-4 w-4 me-2" /><SelectValue />
@@ -799,7 +818,7 @@ const Utilisations = () => {
                         {u.type === "DOUANIER" ? (joinNumeros(numerosDeclaration(u)) || u.numeroBulletin || "—") : (joinNumeros(numerosFacture(u)) || u.numeroDecompte || "—")}
                       </TableCell>
                       <TableCell>{fmtAmt(u.montant)}</TableCell>
-                      <TableCell><Badge className={`text-xs ${STATUT_COLORS[u.statut]}`}>{tStatutContextuel(u.statut, u.type)}</Badge></TableCell>
+                      <TableCell><Badge className={`text-xs ${STATUT_COLORS[u.statut]}`}>{tStatutContextuel(u)}</Badge></TableCell>
                       <TableCell className="text-end">
                         <div className="flex gap-1 justify-end flex-wrap items-center">
                           <Button variant="ghost" size="sm" onClick={() => navigate(`/dashboard/utilisations/${u.id}`)} title={t("utilisations:list.actions.view_detail")} aria-label={t("utilisations:list.actions.view_detail")}>
@@ -922,11 +941,15 @@ const Utilisations = () => {
                   .filter(c => editingId != null || c.statut === "OUVERT" || c.statut === "MODIFIE")
                   .map(c => {
                     const blockedDouane = createType === "DOUANIER" && transferredCertIds.has(c.id);
+                    // Reprise 2026 : un crédit sans entreprise rattachée ne peut pas être utilisé.
+                    const sansTitulaire = editingId == null && !creditUtilisable(c);
+                    const titulaire = sansTitulaire ? t("archive:reprise.entreprise_a_rattacher") : c.entrepriseRaisonSociale || c.entrepriseNom || "";
                     return {
                       value: String(c.id),
-                      label: `${c.reference || c.numero || "—"} — ${c.entrepriseRaisonSociale || c.entrepriseNom || ""}${creditSousTraite(c, (user as any)?.entrepriseId) ? ` ${t("utilisations:create.sous_traitant_suffix")}` : ""}${blockedDouane ? ` ${t("utilisations:create.certificat_blocked_suffix")}` : ""}`,
+                      label: `${c.reference || c.numero || "—"}${titulaire ? ` — ${titulaire}` : ""}${creditSousTraite(c, (user as any)?.entrepriseId) ? ` ${t("utilisations:create.sous_traitant_suffix")}` : ""}${blockedDouane ? ` ${t("utilisations:create.certificat_blocked_suffix")}` : ""}`,
+                      description: sansTitulaire ? t("archive:reprise.utilisation_bloquee") : undefined,
                       keywords: `${c.reference || ""} ${c.numero || ""} ${c.entrepriseRaisonSociale || ""} ${c.entrepriseNom || ""}`,
-                      disabled: blockedDouane,
+                      disabled: blockedDouane || sansTitulaire,
                     };
                   })}
               />
