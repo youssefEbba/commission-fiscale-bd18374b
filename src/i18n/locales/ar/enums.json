@@ -238,6 +238,8 @@
     "LISTE_CREDITS_A_CLOTURER": "قائمة الأرصدة الواجب إقفالها",
     "RECU_DEPOT": "وصل الإيداع",
     "MANDAT_REPRESENTATION": "تفويض التمثيل",
+    "PIECE_IDENTITE": "وثيقة الهوية",
+    "REGISTRE_COMMERCE": "السجل التجاري",
     "OFFRE_FISCALE": "العرض الجبائي",
     "OFFRE": "العرض",
     "DQE": "الكشف الكمي والتقديري (DQE)",
@@ -287,7 +289,12 @@
     "RECEPTION_DEFINITIVE": "الاستلام النهائي",
     "SOLDE_ZERO": "رصيد صفري",
     "EXPIRATION_VALIDITE": "انتهاء الصلاحية",
-    "RENONCIATION": "تنازل"
+    "RENONCIATION": "تنازل",
+    "ERREUR_MATERIELLE": "خطأ مادي",
+    "RESILIATION_MARCHE": "فسخ الصفقة",
+    "FRAUDE": "احتيال",
+    "DECISION_JUSTICE": "قرار قضائي",
+    "AUTRE": "آخر"
   },
   "type_operation_cloture": {
     "CLOTURE": "إقفال",

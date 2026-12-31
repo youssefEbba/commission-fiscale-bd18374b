@@ -17,6 +17,7 @@ import { groupementApi, GroupementDto, formatApiErrorMessage } from "@/lib/api";
 import { Plus, Pencil, MoreHorizontal, Trash2, Loader2, RefreshCw, Users2, Search, Eye } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import ClickableTableRow from "@/components/ui/clickable-table-row";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Groupements = () => {
   const { toast } = useToast();
@@ -43,6 +44,8 @@ const Groupements = () => {
   useEffect(() => { load(); }, []);
 
   const openCreate = () => { setEditing(null); setShowDialog(true); };
+  const { hasPermission } = useAuth();
+  const canCreate = hasPermission("groupement.create");
   const openEdit = (g: GroupementDto) => { setEditing(g); setShowDialog(true); };
 
   const handleDelete = async () => {
@@ -89,9 +92,9 @@ const Groupements = () => {
             <Button variant="outline" size="sm" onClick={load} disabled={loading}>
               <RefreshCw className={`h-4 w-4 me-1 ${loading ? "animate-spin" : ""}`} /> Actualiser
             </Button>
-            <Button size="sm" onClick={openCreate}>
+            {canCreate && <Button size="sm" onClick={openCreate}>
               <Plus className="h-4 w-4 me-1" /> Nouveau groupement
-            </Button>
+            </Button>}
           </div>
         </div>
 

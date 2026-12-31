@@ -57,6 +57,10 @@ export interface MainCouranteLigneDto {
   certificatReference?: string | null;
   /** N° du marché (aussi pour les demandes de correction). */
   marcheNumero?: string | null;
+  /** Référence de dépôt du dossier, remplacée par son numéro final (null sinon). */
+  referenceDepot?: string | null;
+  /** Référence de dépôt du crédit concerné (null sinon). */
+  certificatReferenceDepot?: string | null;
 }
 /** Forme exacte non figée : chaîne ou objet { processus, raison }. */
 export type MainCouranteNonCouvert = string | { processus?: string; raison?: string; message?: string };
@@ -280,6 +284,9 @@ export interface DossierGedDto {
   marcheNumero?: string;
   marcheIntitule?: string;
   certificatId?: number;
+  /** Statut du crédit : « mis en place » seulement OUVERT / MODIFIE / CLOTURE. */
+  certificatStatut?: string | null;
+  demandeCorrectionReference?: string | null;
   dateCreation: string;
   etapes: DossierEtapeGed[];
 }
@@ -514,8 +521,15 @@ export const archiveCreditApi = {
 };
 
 export type ArchiveLotCreditStatut = "A_COMPLETER" | "PRET" | "IMPORTE" | "ERREUR" | "IGNORE";
-/** Ce qui manque à un crédit de lot pour être prêt (le N° et la date quand le fichier ne les donne pas). */
+/**
+ * Ce qui bloque un crédit de lot : le N° et la date quand le fichier ne les donne pas, des anomalies à
+ * confirmer. Les entités (entreprise, autorité…) ne bloquent plus : voir `entitesManquantes`.
+ * Les anciennes valeurs d'entité restent tolérées (lots analysés avant la reprise 2026).
+ */
 export type ArchiveLotManquant = "ENTREPRISE" | "AUTORITE" | "CONVENTION" | "MARCHE" | "ANOMALIES" | "NUMERO" | "DATE";
+/** Entité qu'un crédit repris peut attendre : à rattacher plus tard, jamais une erreur. */
+export type ArchiveEntite = "ENTREPRISE" | "AUTORITE" | "CONVENTION" | "MARCHE";
+export const ARCHIVE_ENTITES: readonly ArchiveEntite[] = ["ENTREPRISE", "AUTORITE", "CONVENTION", "MARCHE"];
 export const ARCHIVE_LOT_STATUTS: readonly ArchiveLotCreditStatut[] = [
   "A_COMPLETER", "PRET", "IMPORTE", "ERREUR", "IGNORE",
 ];
@@ -574,6 +588,8 @@ export interface ArchiveLotCreditDto {
   dejaRepris: boolean;
   statut: ArchiveLotCreditStatut;
   manquants: ArchiveLotManquant[];
+  /** Entités à rattacher plus tard (non bloquant). */
+  entitesManquantes?: ArchiveEntite[] | null;
   certificatId: number | null;
   certificatReference: string | null;
   messageErreur: string | null;
@@ -636,6 +652,103 @@ export const archiveLotApi = {
   importer: (id: number, creditIds: number[]) =>
     apiFetch<ArchiveLotImportResultatDto>(`/archive/lots/${id}/importer`, { method: "POST", body: { creditIds } }),
   delete: (id: number) => apiFetch<void>(`/archive/lots/${id}`, { method: "DELETE" }),
+  /**
+   * Reprise 2026 en une action : analyse, rattachement automatique et import de tous les crédits du
+   * fichier, même sans entreprise ni autorité. Compter 3 à 30 secondes.
+   */
+  reprendre: (fichier: File, confirmerAnomalies = false) => {
+    const fd = new FormData();
+    fd.append("fichier", fichier);
+    fd.append("confirmerAnomalies", String(confirmerAnomalies));
+    return apiFetch<RepriseResultatDto>("/archive/lots/reprise", { method: "POST", rawBody: fd });
+  },
+};
+
+/** Résultat de la reprise pour un crédit du fichier. */
+export type RepriseResultat = "CREE" | "COMPLETE" | "INCHANGE" | "ERREUR" | "A_VERIFIER" | "IGNORE";
+export const REPRISE_RESULTATS: readonly RepriseResultat[] = ["CREE", "COMPLETE", "INCHANGE", "A_VERIFIER", "ERREUR", "IGNORE"];
+
+export interface LigneRepriseDto {
+  /** Crédit du lot. */
+  creditId: number;
+  numeroCredit: string | null;
+  nif: string | null;
+  certificatId: number | null;
+  reference: string | null;
+  entrepriseRaisonSociale: string | null;
+  resultat: RepriseResultat | string;
+  utilisationsDuFichier: number;
+  utilisationsAjoutees: number;
+  soldeDouanierFichier: number | null;
+  soldeInterieurFichier: number | null;
+  soldeDouanier: number | null;
+  soldeInterieur: number | null;
+  /** null : pas comparable (crédit non importé). */
+  soldesConformes: boolean | null;
+  entitesManquantes: ArchiveEntite[] | null;
+  anomalies: string[] | null;
+  message: string | null;
+}
+
+export interface RepriseResultatDto {
+  lotId: number;
+  nomFichier: string;
+  nbCredits: number;
+  crees: number;
+  completes: number;
+  inchanges: number;
+  erreurs: number;
+  /** Sans numéro ni date, ou montants à confirmer. */
+  laissesDeCote: number;
+  utilisationsAjoutees: number;
+  /** Solde différent du fichier (crédit déjà utilisé dans l'application). */
+  ecartsDeSolde: number;
+  /** Nombre de crédits à qui il manque chaque entité. */
+  entitesManquantes: Partial<Record<ArchiveEntite, number>>;
+  credits: LigneRepriseDto[];
+}
+
+/** Crédit repris auquel il manque une entité (GET /archive/rattachements). */
+export interface CreditARattacherDto {
+  certificatId: number;
+  reference: string | null;
+  statut: string | null;
+  dateCredit: string | null;
+  nif: string | null;
+  referenceMarche: string | null;
+  montantDouanier: number | null;
+  montantInterieur: number | null;
+  soldeDroits: number | null;
+  soldeTvaImportation: number | null;
+  soldeInterieur: number | null;
+  entrepriseId: number | null;
+  entrepriseRaisonSociale: string | null;
+  autoriteContractanteId: number | null;
+  autoriteContractanteNom: string | null;
+  conventionId: number | null;
+  conventionReference: string | null;
+  marcheId: number | null;
+  marcheNumero: string | null;
+  manquants: ArchiveEntite[];
+}
+
+/** Ne remplit que ce qui manque ; `confirmerNifDifferent` après un 409 NIF_DIFFERENT. */
+export interface CompletionRattachementRequest {
+  entrepriseId?: number;
+  autoriteContractanteId?: number;
+  conventionId?: number;
+  marcheId?: number;
+  confirmerNifDifferent?: boolean;
+}
+
+/** Rattachement des entités manquantes des crédits repris (permission archive.rattacher). */
+export const archiveRattachementApi = {
+  list: () => apiFetch<CreditARattacherDto[]>("/archive/rattachements"),
+  /** Relance le rattachement automatique de tous les crédits repris incomplets. */
+  rapprocher: () => apiFetch<{ completes: number }>("/archive/rattachements/rapprocher", { method: "POST" }),
+  /** 409 NIF_DIFFERENT : l'entreprise choisie n'a pas le NIF du crédit ; autres 400/409 affichés tels quels. */
+  completer: (certificatId: number, body: CompletionRattachementRequest) =>
+    apiFetch<CreditARattacherDto>(`/archive/rattachements/${certificatId}`, { method: "PATCH", body }),
 };
 
 /** Ce que la suppression définitive d'un crédit d'archive emporterait (comptes du serveur). */
@@ -674,10 +787,11 @@ export interface ArchiveCreditDto {
   suppression: ArchiveCreditSuppressionDto;
 }
 
+/** Correction par l'administrateur : entité absente = inchangée ; `marcheId: null` = aucun marché ; motif obligatoire. */
 export interface ArchiveCreditRattachementRequest {
-  entrepriseId: number;
-  autoriteContractanteId: number;
-  conventionId: number;
+  entrepriseId?: number;
+  autoriteContractanteId?: number;
+  conventionId?: number;
   marcheId: number | null;
   motif: string;
 }

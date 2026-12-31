@@ -20,6 +20,7 @@ import {
 } from "@/lib/api";
 import { formatAmount } from "@/i18n/format";
 import { hasCreditInterieur, hasCreditExterieur, requiredVisasCorrection, resolveCredits, firstVisaRoleCorrection, requiredPreVisaDocCorrection, visasAttendusAvantTresor } from "@/lib/visas";
+import { peutTraiterReclamation } from "@/lib/reclamations";
 import { generateAdoptionLetterPdf, downloadBlob } from "@/lib/adoptionLetterPdf";
 import PresidentSignDialog from "@/components/signatures/PresidentSignDialog";
 import { useToast } from "@/hooks/use-toast";
@@ -52,6 +53,7 @@ import { recuCorrection } from "@/lib/recuDepotPdf";
 import { RecuDepotCard } from "@/components/documents/RecuDepotCard";
 import { trackDocumentTask } from "@/lib/openDocument";
 import { DocumentButton } from "@/components/documents/DocumentButton";
+import { ReferenceDepotLigne } from "@/components/common/ReferenceDepotLigne";
 
 
 const CORRECTED_OFFER_TYPES = ["OFFRE_FISCALE_CORRIGEE", "OFFRE_CORRIGEE", "CREDIT_INTERIEUR"];
@@ -489,6 +491,7 @@ const DemandeDetail = () => {
                 : t("demandes:detail.title_fallback")}
             </h1>
             <p className="text-sm text-muted-foreground">{t("demandes:detail.subtitle")}</p>
+            <ReferenceDepotLigne dossier={selected} />
           </div>
         </div>
 
@@ -557,6 +560,13 @@ const DemandeDetail = () => {
           </CardContent>
         </Card>
 
+        {selected.statut === "REJETEE" && selected.motifRejet && (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm" role="status">
+            <p className="font-semibold text-destructive">{t("demandes:detail.rejet_definitif.title")}</p>
+            <p className="mt-1 whitespace-pre-wrap text-foreground">{selected.motifRejet}</p>
+          </div>
+        )}
+
         {canSeeRecu && <RecuDepotCard documents={docs} modele={recuCorrection(selected, { regenerated: true })} />}
 
         {/* Crédits demandés */}
@@ -572,7 +582,7 @@ const DemandeDetail = () => {
               : "bg-muted text-muted-foreground";
           const ci = Number(credits.creditInterieur ?? 0) || 0;
           const ce = Number(credits.creditExterieur ?? 0) || 0;
-          const visas = requiredVisasCorrection(credits);
+          const visas = requiredVisasCorrection(credits, decs);
           return (
             <Card>
               <CardContent className="p-6 space-y-4">
@@ -865,7 +875,9 @@ const DemandeDetail = () => {
                   // Le reçu de dépôt a sa propre carte pour l'autorité contractante.
                   const regularDocs = docs.filter(d => !SPECIAL_TYPES.includes(d.type) && !SPECIAL_TYPES.includes(docCode(d)) && !(canSeeRecu && docCode(d) === "RECU_DEPOT"));
                   const groupedByType = regularDocs.reduce<Record<string, typeof docs>>((acc, d) => {
-                    const key = (d.type && d.type.trim()) ? d.type : `__doc_${d.id}`;
+                    // Clé interne seulement (jamais affichée) : le code de la pièce, sinon une clé propre au fichier.
+                    const code = docCode(d);
+                    const key = (code && code.trim()) ? code : `__doc_${d.id}`;
                     if (!acc[key]) acc[key] = [];
                     acc[key].push(d);
                     return acc;
@@ -887,8 +899,8 @@ const DemandeDetail = () => {
                     const uploaded = sorted.find(d => d.actif === true) || sorted[0];
                     const fileUrl = uploaded ? getDocFileUrl(uploaded) : null;
                     const olderVersions = sorted.filter(d => d.id !== uploaded?.id);
-                    const docType = uploaded?.type || type;
-                    const label = (docType && docType.trim()) ? tTypeDocument(docType) : (uploaded?.nomFichier || "—");
+                    const docType = (uploaded ? docCode(uploaded) : "") || (type.startsWith("__doc_") ? "" : type);
+                    const label = (docType && docType.trim()) ? (tTypeDocument(docType) || uploaded?.nomFichier || "—") : (uploaded?.nomFichier || "—");
                     const isLocked = isIncomplete && allowedDocTypes !== null && !allowedDocTypes.includes(type);
                     const isUnlocked = isIncomplete && allowedDocTypes !== null && allowedDocTypes.includes(type);
 
@@ -1013,7 +1025,7 @@ const DemandeDetail = () => {
                 const myOpenRejets = decs.filter(d => d.role === role && d.decision === "REJET_TEMP" && d.rejetTempStatus === "OUVERT");
                 // Visa préalable : `visaPrealableManquant` du serveur (suit les crédits retenus) ;
                 // repli sur la déduction locale si l'état des visas n'a pas pu être lu.
-                const localFirstRole = firstVisaRoleCorrection(resolveCredits(selected as any));
+                const localFirstRole = firstVisaRoleCorrection(resolveCredits(selected as any), decs);
                 const firstVisaDone = !localFirstRole || decs.some(d => d.role === localFirstRole && d.decision === "VISA");
                 const isPres = (role as string) === "PRESIDENT";
                 const firstRole = pageVisa.row ? pageVisa.row.visaPrealableManquant : localFirstRole;
@@ -1062,7 +1074,7 @@ const DemandeDetail = () => {
               {(() => {
                 const hasFinalTransitions = transitions.some(tr => tr.isDecisionFinale && tr.from.includes(selected.statut));
                 if (!hasFinalTransitions) return null;
-                const REQUIRED_ROLES = requiredVisasCorrection(resolveCredits(selected as any)) as string[];
+                const REQUIRED_ROLES = requiredVisasCorrection(resolveCredits(selected as any), decs) as string[];
                 const allValidated = REQUIRED_ROLES.every(rr => decs.some(d => d.role === rr && d.decision === "VISA"));
                 const missingRoles = REQUIRED_ROLES.filter(rr => !decs.some(d => d.role === rr && d.decision === "VISA"));
                 return (
@@ -1202,22 +1214,19 @@ const DemandeDetail = () => {
                           {t("demandes:detail.reclamations.cancelled")}
                         </div>
                       )}
-                      {rec.statut === "SOUMISE" && (hasRole(["DGTCP"]) || hasRole(["PRESIDENT"])) && (
+                      {/* Réclamation : la DGTCP seule accepte ou rejette (note du 23/12/2026 ; 403 pour le Président). */}
+                      {rec.statut === "SOUMISE" && peutTraiterReclamation(hasRole) && (
                         <div className="flex gap-2 mt-2">
-                          {hasRole(["DGTCP"]) && (
-                            <Button size="sm" variant="default" className="h-7 text-xs" onClick={() => {
-                              setTraiterReclamationId(rec.id); setTraiterAcceptee(true); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
-                            }}>
-                              <CheckCircle className="h-3.5 w-3.5 me-1" /> {t("demandes:detail.reclamations.accept")}
-                            </Button>
-                          )}
-                          {hasRole(["PRESIDENT"]) && (
-                            <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => {
-                              setTraiterReclamationId(rec.id); setTraiterAcceptee(false); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
-                            }}>
-                              <XCircle className="h-3.5 w-3.5 me-1" /> {t("demandes:detail.reclamations.reject")}
-                            </Button>
-                          )}
+                          <Button size="sm" variant="default" className="h-7 text-xs" onClick={() => {
+                            setTraiterReclamationId(rec.id); setTraiterAcceptee(true); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
+                          }}>
+                            <CheckCircle className="h-3.5 w-3.5 me-1" /> {t("demandes:detail.reclamations.accept")}
+                          </Button>
+                          <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => {
+                            setTraiterReclamationId(rec.id); setTraiterAcceptee(false); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
+                          }}>
+                            <XCircle className="h-3.5 w-3.5 me-1" /> {t("demandes:detail.reclamations.reject")}
+                          </Button>
                         </div>
                       )}
                       {rec.statut === "SOUMISE" && ((rec.auteurUserId === user?.userId) || hasRole(["AUTORITE_CONTRACTANTE"])) && (

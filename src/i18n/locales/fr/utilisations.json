@@ -168,7 +168,8 @@
       "libelle": "Dénomination",
       "libelle_placeholder": "ex: Droit de Douane",
       "code_libelle_required": "Code et libellé sont obligatoires"
-    }
+    },
+    "sous_traitant_suffix": "(sous-traitant)"
   },
   "docs_dialog": {
     "title": "Documents — Utilisation {{ref}}",
@@ -208,7 +209,8 @@
   },
   "statut": {
     "cloturee_transfert": "Clôturée (transfert)",
-    "vise_tresor": "Liquidation validée"
+    "vise_tresor": "Liquidation validée",
+    "vise_dgi": "Visée par la DGI"
   },
   "toast": {
     "fields_required": "Champs requis",
@@ -489,7 +491,9 @@
       "size": "{{name}} — {{size}} Ko"
     },
     "cancel": "Annuler",
-    "confirm": "Confirmer"
+    "confirm": "Confirmer",
+    "a_payer": "Part à payer du bulletin : {{montant}}",
+    "inferieur": "Le chèque doit couvrir au moins la part à payer ({{montant}})."
   },
   "quittances_dialog": {
     "title": "Quittances Trésor — {{ref}}",
@@ -547,7 +551,9 @@
     "default_doc_msg": "Document joint",
     "cancel": "Annuler",
     "send": "Envoyer",
-    "send_n": "Envoyer {{count}} documents"
+    "send_n": "Envoyer {{count}} documents",
+    "type_piece": "Pièce envoyée",
+    "type_piece_placeholder": "Laquelle des pièces demandées ?"
   },
   "quittance_dgi": {
     "title": "Quittance DGI",
@@ -590,7 +596,9 @@
     "tresor_attente_quittance_dgi": "Le Trésor saisit la quittance DGI, puis apure le crédit.",
     "tresor_attente_generation_certificat": "Le Trésor génère le certificat d'utilisation et le transmet au Président avec les quittances.",
     "tresor_attente_signature": "Le Président signe le certificat d'utilisation ; les pièces seront alors disponibles pour l'entreprise.",
-    "tresor_attente_cheque": "Liquidation validée par le Trésor : l'entreprise saisit son chèque certifié pour la part à payer, puis le Trésor enregistre ses quittances."
+    "tresor_attente_cheque": "Liquidation validée par le Trésor : l'entreprise saisit son chèque certifié pour la part à payer, puis le Trésor enregistre ses quittances.",
+    "tresor_attente_validation_dgd": "La Douane (DGD) valide le bulletin ; sans réponse sous 48 h, le système le valide. Le Trésor vérifie ensuite la liquidation.",
+    "tresor_attente_visa_dgi": "La DGI vise la liquidation ; le Trésor saisit ensuite la quittance DGI, puis apure le crédit."
   },
   "certificat_utilisation": {
     "title": "Certificat d'utilisation",
@@ -683,7 +691,7 @@
     "mention": "Montant corrigé par le Président le {{date}} (montant imputé avant correction : {{avant}})"
   },
   "circuit_tresor": {
-    "informe_seulement": "Dossier instruit par le Trésor : vous en êtes informé, aucune action n'est attendue de votre part.",
+    "informe_seulement": "Le Trésor instruit ce dossier à cette étape : vous en êtes informé, aucune action n'est attendue de votre part.",
     "motif_correction_titre": "Correction demandée par le Trésor :",
     "corriger_bulletin": "Corriger le bulletin et le renvoyer au Trésor",
     "correction_titre": "Corriger le bulletin — {{ref}}",
@@ -708,5 +716,41 @@
     "montant_tva": "Montant de TVA retenu pour le calcul.",
     "portee_tva": "La correction s'applique à la demande d'utilisation. Le montant de TVA corrigé est celui que le calcul retient : si le crédit est déjà débité, l'utilisation est recalculée et le solde intérieur du crédit ajusté de l'écart. Un certificat d'utilisation déjà émis n'est pas refait.",
     "montant_ecart": "Le montant affiché ({{affiche}}) et la TVA retenue pour le calcul ({{retenu}}) diffèrent. Saisissez le bon montant : il deviendra les deux."
+  },
+  "rejet_definitif": {
+    "title": "Rejeter définitivement l'utilisation {{ref}}",
+    "description": "Le rejet est définitif. Le motif est communiqué à l'entreprise.",
+    "motif": "Motif du rejet",
+    "confirm": "Rejeter définitivement",
+    "rejetee_le": "Rejetée le {{date}}",
+    "rejetee": "Rejetée"
+  },
+  "etapes_directions": {
+    "motif": "Motif",
+    "facultatif": "(facultatif)",
+    "file_dgd": "Bulletins à valider",
+    "file_dgi": "Liquidations à viser",
+    "validation_dgd": {
+      "titre": "Valider le bulletin — {{ref}}",
+      "texte": "Le bulletin est validé et le dossier passe au Trésor, qui vérifie la liquidation.",
+      "bouton": "Valider le bulletin",
+      "suppleance": "Vous validez à la place de la Douane : le motif est obligatoire et reste dans l'historique du dossier.",
+      "fait": "Bulletin validé : le dossier passe au Trésor."
+    },
+    "visa_dgi": {
+      "titre": "Viser la liquidation — {{ref}}",
+      "texte": "La liquidation de TVA est visée : le Trésor pourra saisir la quittance DGI, puis apurer le crédit.",
+      "bouton": "Viser la liquidation",
+      "suppleance": "Vous visez à la place de la DGI : le motif est obligatoire et reste dans l'historique du dossier.",
+      "fait": "Liquidation visée : le Trésor peut saisir la quittance DGI."
+    },
+    "mentions": {
+      "echeance_dgd": "À valider par la Douane avant le {{date}} ; sans réponse, le système validera le bulletin.",
+      "validee_dgd": "Bulletin validé par la Douane le {{date}} par {{par}}.",
+      "validee_dgd_sans_auteur": "Bulletin validé par la Douane le {{date}}.",
+      "validee_dgd_auto": "Validé automatiquement le {{date}} (délai de 48 h dépassé).",
+      "visee_dgi": "Liquidation visée par la DGI le {{date}} par {{par}}.",
+      "visee_dgi_sans_auteur": "Liquidation visée par la DGI le {{date}}."
+    }
   }
 }

@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useSmartBack } from "@/hooks/useSmartBack";
 import { echeanceConvention } from "@/lib/conventionEcheance";
-import { canSetConventionActivation, canEditConvention, conventionCancelMode, canDecideConvention } from "@/lib/conventionEditability";
+import { canSetConventionActivation, canEditConvention, conventionCancelMode, conventionDecisions } from "@/lib/conventionEditability";
 import ConventionRejectDialog from "@/components/conventions/ConventionRejectDialog";
 import ConventionEditDialog from "@/components/conventions/ConventionEditDialog";
 import ConventionCancelDialog from "@/components/conventions/ConventionCancelDialog";
@@ -120,7 +120,7 @@ const ConventionDetail = () => {
   const canManage = hasPermission("convention.document.upload") && conv.statut !== "VALIDE" && conv.statut !== ("ANNULEE" as any);
   const canEdit = canEditConvention(conv, user?.autoriteContractanteId, hasPermission("convention.update"), hasRole(["ADMIN_SI", "PRESIDENT"]));
   const cancelMode = conventionCancelMode(conv, user?.autoriteContractanteId, hasPermission("convention.annuler"), hasRole(["ADMIN_SI", "PRESIDENT"]));
-  const canDecide = canDecideConvention(conv, hasRole(["DGB", "DGI"]));
+  const decisions = conventionDecisions(conv, hasPermission);
   const devise = conv.deviseOrigine || "MRU";
 
   const handleValider = async () => {
@@ -208,16 +208,16 @@ const ConventionDetail = () => {
                 )}
               </div>
             )}
-            {canDecide && (
-              <>
-                <Button onClick={() => setConfirmValider(true)} disabled={validating}>
-                  {validating ? <Loader2 className="h-4 w-4 me-2 animate-spin" /> : <ShieldCheck className="h-4 w-4 me-2" />}
-                  {t("conventions:actions.validate")}
-                </Button>
-                <Button variant="outline" className="text-destructive" onClick={() => setRejectOpen(true)} disabled={validating}>
-                  <ShieldX className="h-4 w-4 me-2" /> {t("conventions:actions.reject")}
-                </Button>
-              </>
+            {decisions.valider && (
+              <Button onClick={() => setConfirmValider(true)} disabled={validating}>
+                {validating ? <Loader2 className="h-4 w-4 me-2 animate-spin" /> : <ShieldCheck className="h-4 w-4 me-2" />}
+                {t("conventions:actions.validate")}
+              </Button>
+            )}
+            {decisions.rejeter && (
+              <Button variant="outline" className="text-destructive" onClick={() => setRejectOpen(true)} disabled={validating}>
+                <ShieldX className="h-4 w-4 me-2" /> {t("conventions:actions.reject")}
+              </Button>
             )}
             {canEdit && (
               <Button variant="outline" onClick={() => setEditOpen(true)}>

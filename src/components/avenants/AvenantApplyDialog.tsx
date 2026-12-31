@@ -138,6 +138,7 @@ export default function AvenantApplyDialog({ open, onOpenChange, avenant, certif
                   <thead>
                     <tr className="text-muted-foreground">
                       <th className="text-start font-medium py-1">{t("modifications:apply.preview.libelle")}</th>
+                      <th className="text-end font-medium py-1">{t("modifications:apply.preview.enveloppe")}</th>
                       <th className="text-end font-medium py-1">{t("modifications:apply.preview.consomme")}</th>
                       <th className="text-end font-medium py-1">{t("modifications:apply.preview.solde_avant")}</th>
                       <th className="text-end font-medium py-1">{t("modifications:apply.preview.solde_apres")}</th>
@@ -147,6 +148,12 @@ export default function AvenantApplyDialog({ open, onOpenChange, avenant, certif
                     {preview.map((l) => (
                       <tr key={l.key} className="border-t border-border">
                         <td className="py-1">{t(`modifications:apply.preview.rows.${l.key}`)}</td>
+                        <td className="py-1 text-end">
+                          {l.enveloppe == null ? t("modifications:na") : formatAmount(l.enveloppe)}
+                          {l.nouvelleEnveloppe != null && l.nouvelleEnveloppe !== l.enveloppe && (
+                            <span className="block text-[10px] text-muted-foreground">→ {formatAmount(l.nouvelleEnveloppe)}</span>
+                          )}
+                        </td>
                         <td className="py-1 text-end">{l.consomme == null ? t("modifications:na") : formatAmount(l.consomme)}</td>
                         <td className="py-1 text-end">{l.soldeAvant == null ? t("modifications:na") : formatAmount(l.soldeAvant)}</td>
                         <td className={`py-1 text-end font-medium ${l.insuffisant ? "text-destructive" : ""}`}>{l.soldeApres == null ? t("modifications:na") : formatAmount(l.soldeApres)}</td>

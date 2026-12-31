@@ -81,10 +81,12 @@ describe("décision de la commission", () => {
 });
 
 describe("gestes du circuit", () => {
-  it("DGTCP : prise en charge et rejet au statut DEPOSE", () => {
+  it("DGTCP : prise en charge au statut DEPOSE, sans rejet (note du 23/12/2026)", () => {
     const a = avenantActions({ statut: "DEPOSE" }, perms("modification.dgtcp.analyze"));
     expect(a.priseEnCharge).toBe("direct");
-    expect(a.rejet).toBe("direct");
+    expect(a.rejet).toBeNull();
+    // Même avec les droits du Président : aucun rejet avant EN_COURS_TRAITEMENT.
+    expect(avenantActions({ statut: "DEPOSE" }, perms("modification.dgtcp.analyze", "modification.president.reject")).rejet).toBeNull();
   });
 
   it("administrateur : prise en charge par substitution, sans rejet à l'examen", () => {

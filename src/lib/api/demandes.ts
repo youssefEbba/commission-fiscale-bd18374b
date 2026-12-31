@@ -16,6 +16,8 @@ export interface DemandeCorrectionDto {
   numero?: string;
   /** Référence lisible (`DC-NNNN-MM-AAAA`, ex. `DC-0010-10-2026`), à privilégier à l'affichage. */
   reference?: string;
+  /** Référence de dépôt remplacée par le numéro final (ex. DC-0012-12-2026), `null` sinon. */
+  referenceDepot?: string | null;
   /** Intitulé libre du projet de marché (remplace la création de marché dans le wizard de correction). */
   intituleMarche?: string;
   /** Référence de l'appel d'offres (facultative, 100 caractères max). */

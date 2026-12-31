@@ -41,6 +41,7 @@ const STATUT_COLORS = DEMANDE_STATUT_COLORS;
 import { apiFetch } from "@/lib/api";
 import { DocumentButton } from "@/components/documents/DocumentButton";
 import { requiredVisasCorrection, requiredPreVisaDocCorrection, resolveCredits, firstVisaRoleCorrection } from "@/lib/visas";
+import { peutTraiterReclamation } from "@/lib/reclamations";
 import { AI_SERVICE_ACTIF } from "@/lib/apiConfig";
 
 function getDocFileUrl(doc: DocumentDto): string {
@@ -219,7 +220,7 @@ const CorrectionDouaniere = () => {
   // Document pré-visa : `codeDocumentRequis` du serveur ; repli sur la déduction locale par les montants.
   const preVisaDocType = pageVisa.row
     ? pageVisa.row.codeDocumentRequis
-    : requiredPreVisaDocCorrection(userRole, resolveCredits(demande));
+    : requiredPreVisaDocCorrection(userRole, resolveCredits(demande), decisions);
   const uploadReq = preVisaDocType ? { docType: preVisaDocType } : null;
   const uploadReqLabel = uploadReq ? tTypeDocument(uploadReq.docType) : "";
   const hasUploadedRequiredDoc = !uploadReq
@@ -284,7 +285,7 @@ const CorrectionDouaniere = () => {
   };
   // Correction : les 4 acteurs visent toujours ; seuls les documents pré-visa dépendent des montants.
   // Phase A — routing dynamique : un organisme dont l'enveloppe est nulle est exclu du workflow.
-  const requiredVisas = requiredVisasCorrection(demande);
+  const requiredVisas = requiredVisasCorrection(demande, decisions);
   const dgdRequired = requiredVisas.includes("DGD");
   const dgiRequired = requiredVisas.includes("DGI");
   const visibleDecisionRoles = DECISION_ROLES.filter(r => r === "PRESIDENT" || requiredVisas.includes(r as any));
@@ -307,7 +308,7 @@ const CorrectionDouaniere = () => {
   // Le rôle qui doit viser en premier est celui qui a un document pré-visa à fournir.
   // Source : `visaPrealableManquant` du serveur (tient compte des crédits retenus) ;
   // repli sur la déduction locale si l'état des visas n'a pas pu être lu.
-  const localFirstVisaRole = firstVisaRoleCorrection(resolveCredits(demande));
+  const localFirstVisaRole = firstVisaRoleCorrection(resolveCredits(demande), decisions);
   const localFirstVisaDone = !localFirstVisaRole || decisions.some(d => d.role === localFirstVisaRole && d.decision === "VISA");
   const firstVisaRole = pageVisa.row ? pageVisa.row.visaPrealableManquant : localFirstVisaRole;
   const blockedByFirst = pageVisa.row
@@ -922,22 +923,19 @@ const CorrectionDouaniere = () => {
                                 {t("correction_douaniere:reclamation.annulee_info")}
                               </div>
                             )}
-                            {rec.statut === "SOUMISE" && (hasRole(["DGTCP"]) || hasRole(["PRESIDENT"])) && (
+                            {/* Réclamation : la DGTCP seule accepte ou rejette (note du 23/12/2026 ; 403 pour le Président). */}
+                            {rec.statut === "SOUMISE" && peutTraiterReclamation(hasRole) && (
                               <div className="flex gap-2 mt-2">
-                                {hasRole(["DGTCP"]) && (
-                                  <Button size="sm" variant="default" className="h-7 text-xs" onClick={() => {
-                                    setTraiterReclamationId(rec.id); setTraiterAcceptee(true); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
-                                  }}>
-                                    <CheckCircle className="h-3.5 w-3.5 me-1" /> {t("correction_douaniere:reclamation.accepter")}
-                                  </Button>
-                                )}
-                                {hasRole(["PRESIDENT"]) && (
-                                  <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => {
-                                    setTraiterReclamationId(rec.id); setTraiterAcceptee(false); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
-                                  }}>
-                                    <XCircle className="h-3.5 w-3.5 me-1" /> {t("correction_douaniere:reclamation.rejeter")}
-                                  </Button>
-                                )}
+                                <Button size="sm" variant="default" className="h-7 text-xs" onClick={() => {
+                                  setTraiterReclamationId(rec.id); setTraiterAcceptee(true); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
+                                }}>
+                                  <CheckCircle className="h-3.5 w-3.5 me-1" /> {t("correction_douaniere:reclamation.accepter")}
+                                </Button>
+                                <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => {
+                                  setTraiterReclamationId(rec.id); setTraiterAcceptee(false); setTraiterMotif(""); setTraiterFile(null); setTraiterOpen(true);
+                                }}>
+                                  <XCircle className="h-3.5 w-3.5 me-1" /> {t("correction_douaniere:reclamation.rejeter")}
+                                </Button>
                               </div>
                             )}
                             {rec.statut === "SOUMISE" && ((rec.auteurUserId === user?.userId) || hasRole(["AUTORITE_CONTRACTANTE"])) && (

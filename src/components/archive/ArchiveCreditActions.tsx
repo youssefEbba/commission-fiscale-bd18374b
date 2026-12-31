@@ -165,7 +165,7 @@ export function ArchiveRattachementDialog({ certificatId, onClose, onDone }: {
         {credit && (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label>{t("archive:entreprise")} *</Label>
+              <Label>{t("archive:entreprise")}</Label>
               <SearchableSelect
                 options={entOpts}
                 value={form.entrepriseId}
@@ -176,7 +176,7 @@ export function ArchiveRattachementDialog({ certificatId, onClose, onDone }: {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>{t("archive:autorite")} *</Label>
+              <Label>{t("archive:autorite")}</Label>
               <SearchableSelect
                 options={acOpts}
                 value={form.autoriteContractanteId}
@@ -188,7 +188,7 @@ export function ArchiveRattachementDialog({ certificatId, onClose, onDone }: {
               />
             </div>
             <div className="space-y-1.5">
-              <Label>{t("archive:convention")} *</Label>
+              <Label>{t("archive:convention")}</Label>
               <SearchableSelect
                 options={convOpts}
                 value={form.conventionId}

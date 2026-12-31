@@ -26,6 +26,9 @@ import EquipementsBanner from "@/components/equipements/EquipementsBanner";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { tMotifCloture, tTypeOperationCloture } from "@/i18n/enums";
 import { formatAmount, formatDate, formatDateTime } from "@/i18n/format";
+import { MOTIFS_PAR_OPERATION } from "@/lib/api";
+import { Textarea } from "@/components/ui/textarea";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 const Cloture = () => {
   const { t } = useTranslation(["cloture", "common", "mise_en_place"]);
@@ -118,26 +121,36 @@ const Cloture = () => {
   const queueLabel = (q: ClotureQueueItemDto) => q.reference || q.numero || "—";
   /** Motif proposable : solde à zéro seulement si soldes épuisés, expiration seulement si validité dépassée. */
   const motifAllowed = (k: MotifCloture, q?: ClotureQueueItemDto) =>
-    !q || (k === "SOLDE_ZERO" ? q.soldesEpuises : k === "EXPIRATION_VALIDITE" ? q.validiteDepassee : true);
+    (!form.typeOperation || MOTIFS_PAR_OPERATION[form.typeOperation].includes(k)) &&
+    (!q || (k === "SOLDE_ZERO" ? q.soldesEpuises : k === "EXPIRATION_VALIDITE" ? q.validiteDepassee : true));
+  const [confirmPropose, setConfirmPropose] = useState(false);
+  const precisionManquante = form.motif === "AUTRE" && !form.precisionMotif?.trim();
   const selectedQueueItem = queue.find((q) => q.certificatCreditId === form.certificatCreditId);
 
   const handlePropose = async () => {
-    if (!form.certificatCreditId || !form.motif || !form.typeOperation) {
+    if (!form.certificatCreditId || !form.motif || !form.typeOperation || precisionManquante) {
       toast({ title: t("cloture:toast.propose_required_title"), description: t("cloture:toast.propose_required_desc"), variant: "destructive" });
       return;
     }
     setCreating(true);
     try {
-      await clotureCreditApi.proposer(form as CreateClotureCreditRequest);
+      const body: CreateClotureCreditRequest = {
+        certificatCreditId: form.certificatCreditId,
+        motif: form.motif,
+        typeOperation: form.typeOperation,
+        ...(form.precisionMotif?.trim() ? { precisionMotif: form.precisionMotif.trim() } : {}),
+      };
+      await clotureCreditApi.proposer(body);
       toast({ title: t("cloture:toast.propose_success") });
       setShowPropose(false);
       setForm({});
       fetchPropositions();
       fetchEligible();
     } catch (e: any) {
-      toast({ title: t("cloture:toast.error"), description: e.message, variant: "destructive" });
+      toast({ title: t("cloture:toast.error"), description: formatApiErrorMessage(e), variant: "destructive" });
     } finally {
       setCreating(false);
+      setConfirmPropose(false);
     }
   };
 
@@ -296,11 +309,11 @@ const Cloture = () => {
                             <>
                               <Button size="sm" variant="default" disabled={actionLoading === p.id}
                                 onClick={() => p.equipementsPresents ? setSelected(p) : setAConfirmer({ p, action: "valider" })} title={t("cloture:step2.approve")}>
-                                {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                                {actionLoading === p.id ? <Loader2 className="h-4 w-4 animate-spin me-1" /> : <CheckCircle2 className="h-4 w-4 me-1" />} {t("cloture:step2.approve")}
                               </Button>
                               <Button size="sm" variant="destructive" disabled={actionLoading === p.id}
                                 onClick={() => setAConfirmer({ p, action: "rejeter" })} title={t("cloture:step2.reject")}>
-                                <XCircle className="h-4 w-4" />
+                                <XCircle className="h-4 w-4 me-1" /> {t("cloture:step2.reject")}
                               </Button>
                             </>
                           )}
@@ -354,7 +367,7 @@ const Cloture = () => {
               </div>
               <div>
                 <Label>{t("cloture:step1.type_label")}</Label>
-                <Select value={form.typeOperation || ""} onValueChange={(v) => setForm({ ...form, typeOperation: v as TypeOperationCloture })}>
+                <Select value={form.typeOperation || ""} onValueChange={(v) => setForm({ ...form, typeOperation: v as TypeOperationCloture, motif: form.motif && MOTIFS_PAR_OPERATION[v as TypeOperationCloture].includes(form.motif) ? form.motif : undefined })}>
                   <SelectTrigger><SelectValue placeholder={t("cloture:step1.type_placeholder")} /></SelectTrigger>
                   <SelectContent>
                     {(Object.keys(TYPE_OPERATION_LABELS) as TypeOperationCloture[]).map((k) => (
@@ -373,6 +386,12 @@ const Cloture = () => {
                     ))}
                   </SelectContent>
                 </Select>
+                {form.motif === "AUTRE" && (
+                  <div className="mt-2 space-y-1">
+                    <Label htmlFor="cloture-precision">{t("cloture:step1.precision_label")} *</Label>
+                    <Textarea id="cloture-precision" rows={2} value={form.precisionMotif || ""} onChange={(e) => setForm({ ...form, precisionMotif: e.target.value })} />
+                  </div>
+                )}
                 {selectedQueueItem && !selectedQueueItem.soldesEpuises && (
                   <p className="text-xs text-muted-foreground mt-1">
                     {t("cloture:step1.soldes_restants", { list: selectedQueueItem.soldesRestants?.join(" · ") || "—" })}
@@ -386,13 +405,33 @@ const Cloture = () => {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setShowPropose(false)}>{t("cloture:step1.cancel")}</Button>
-              <Button onClick={handlePropose} disabled={creating}>
+              <Button onClick={() => setConfirmPropose(true)} disabled={creating || !form.certificatCreditId || !form.motif || !form.typeOperation || precisionManquante}>
                 {creating ? <Loader2 className="h-4 w-4 animate-spin me-1" /> : <Plus className="h-4 w-4 me-1" />}
                 {t("cloture:step1.submit")}
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <AlertDialog open={confirmPropose} onOpenChange={(o) => { if (!creating) setConfirmPropose(o); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t("cloture:step1.confirm_title", { operation: form.typeOperation ? tTypeOperationCloture(form.typeOperation) : "" })}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t("cloture:step1.confirm_desc", { credit: selectedQueueItem ? queueLabel(selectedQueueItem) : "—", motif: form.motif ? tMotifCloture(form.motif) : "—" })}
+                {selectedQueueItem && !selectedQueueItem.soldesEpuises && (
+                  <span className="block mt-2 font-medium text-foreground">{t("cloture:step1.soldes_restants", { list: selectedQueueItem.soldesRestants?.join(" · ") || "—" })}</span>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={creating}>{t("common:actions.cancel")}</AlertDialogCancel>
+              <AlertDialogAction disabled={creating} onClick={(e) => { e.preventDefault(); void handlePropose(); }}>
+                {creating && <Loader2 className="h-4 w-4 animate-spin me-1" />} {t("cloture:step1.submit")}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Detail dialog */}
         <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>

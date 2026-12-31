@@ -18,13 +18,14 @@ import {
 } from "@/lib/api";
 import { useToast } from "@/hooks/use-toast";
 import { usePageTitle } from "@/hooks/usePageTitle";
+import { controlerJustificatif, erreurMotDePasse, nifManquant } from "@/lib/inscription";
 import { LanguageSwitcher } from "@/i18n/LanguageSwitcher";
 
-const ACCEPT: Record<string, string> = { PDF: ".pdf", IMAGE: ".png,.jpg,.jpeg", WORD: ".doc,.docx", EXCEL: ".xls,.xlsx" };
+const ACCEPT: Record<string, string> = { PDF: ".pdf", IMAGE: ".png,.jpg,.jpeg,.gif,.bmp,.webp", WORD: ".doc,.docx", EXCEL: ".xls,.xlsx" };
 
 /**
  * Demande de rattachement publique : la personne décrit qui elle est, choisit (ou décrit) l'entité,
- * joint ses justificatifs. Aucune entité ni aucun compte n'est créé ici : c'est l'approbation du Président.
+ * joint ses justificatifs. Aucune entité ni aucun compte n'est créé ici : c'est l'approbation du Président ou de l'administrateur.
  */
 const Register = () => {
   const { t } = useTranslation(["auth", "rattachement", "common"]);
@@ -46,6 +47,7 @@ const Register = () => {
   const [pieces, setPieces] = useState<DocumentRequirementDto[]>([]);
   const [piecesError, setPiecesError] = useState(false);
   const [files, setFiles] = useState<Record<string, File>>({});
+  const [fileErrors, setFileErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState<DemandeRattachementDto | null>(null);
   const [copied, setCopied] = useState(false);
@@ -81,15 +83,36 @@ const Register = () => {
   const err = (description: string) => toast({ title: t("register.errors.title"), description, variant: "destructive" });
   const pieceLabel = (p: DocumentRequirementDto) => p.libelle || p.codeDocument || p.typeDocument || "";
   const pieceCode = (p: DocumentRequirementDto) => p.codeDocument || p.typeDocument || "";
+  const formatsPiece = (p: DocumentRequirementDto) => (p.typesAutorises?.length ? p.typesAutorises : ["PDF", "IMAGE"]).join(", ");
+
+  /** Message clair si le justificatif sera refusé (format, 10 Mo, contenu renommé) ; null s'il convient. */
+  const verifierFichier = async (p: DocumentRequirementDto, file: File): Promise<string | null> => {
+    const erreur = await controlerJustificatif(file, p.typesAutorises);
+    return erreur ? t(`register.errors.fichier_${erreur}`, { nom: file.name, formats: formatsPiece(p) }) : null;
+  };
+
+  const choisirFichier = async (p: DocumentRequirementDto, file: File | undefined) => {
+    const code = pieceCode(p);
+    setFiles((prev) => { const n = { ...prev }; if (file) n[code] = file; else delete n[code]; return n; });
+    const message = file ? await verifierFichier(p, file) : null;
+    setFileErrors((prev) => { const n = { ...prev }; if (message) n[code] = message; else delete n[code]; return n; });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.password.length < 6) return err(t("register.errors.password_too_short"));
+    const mdp = erreurMotDePasse(form.password);
+    if (mdp) return err(t(mdp === "trop_court" ? "register.errors.password_too_short" : "register.errors.password_too_long"));
     if (form.password !== form.confirmPassword) return err(t("register.errors.passwords_dont_match"));
     if (!role || !typeEntite) return err(t("register.errors.qualite_required"));
     if (absente ? !nouvelle.entiteNom.trim() : !entite) return err(absente ? t("register.errors.entite_nom_required") : t("register.errors.entite_required"));
+    if (nifManquant(typeEntite, absente, nouvelle.entiteNif)) return err(t("register.errors.nif_required"));
     const missing = pieces.find((p) => p.obligatoire && !files[pieceCode(p)]);
     if (missing) return err(t("register.errors.piece_required", { label: pieceLabel(missing) }));
+    for (const p of pieces) {
+      const file = files[pieceCode(p)];
+      const message = file ? await verifierFichier(p, file) : null;
+      if (message) return err(message);
+    }
 
     setLoading(true);
     try {
@@ -266,7 +289,11 @@ const Register = () => {
                     <p className="text-xs text-muted-foreground">{t("register.entite_absente_hint")}</p>
                     <div className="space-y-1"><Label>{t("register.e_nom")} *</Label><Input value={nouvelle.entiteNom} onChange={(e) => setNouvelle((p) => ({ ...p, entiteNom: e.target.value }))} required /></div>
                     {typeEntite === "ENTREPRISE" ? (
-                      <div className="space-y-1"><Label>{t("register.e_nif")}</Label><Input value={nouvelle.entiteNif} onChange={(e) => setNouvelle((p) => ({ ...p, entiteNif: e.target.value }))} /></div>
+                      <div className="space-y-1">
+                        <Label htmlFor="entiteNif">{t("register.e_nif")} *</Label>
+                        <Input id="entiteNif" value={nouvelle.entiteNif} onChange={(e) => setNouvelle((p) => ({ ...p, entiteNif: e.target.value }))} required />
+                        <p className="text-xs text-muted-foreground">{t("register.e_nif_hint")}</p>
+                      </div>
                     ) : (
                       <div className="space-y-1">
                         <Label>{t("register.e_sigle")}</Label>
@@ -315,13 +342,13 @@ const Register = () => {
                 {form.confirmPassword && form.password !== form.confirmPassword && (
                   <p className="text-xs text-destructive">{t("register.errors.passwords_dont_match")}</p>
                 )}
-                {form.confirmPassword && form.password === form.confirmPassword && form.password.length >= 6 && (
+                {form.confirmPassword && form.password === form.confirmPassword && !erreurMotDePasse(form.password) && (
                   <p className="flex items-center gap-1 text-xs text-primary"><Check className="h-3 w-3" />{t("register.passwords_match")}</p>
                 )}
               </div>
             </div>
-            {form.password && form.password.length < 6 && (
-              <p className="text-xs text-muted-foreground">{t("register.errors.password_too_short")}</p>
+            {form.password && erreurMotDePasse(form.password) && (
+              <p className="text-xs text-muted-foreground">{t(erreurMotDePasse(form.password) === "trop_court" ? "register.errors.password_too_short" : "register.errors.password_too_long")}</p>
             )}
           </section>
 
@@ -346,8 +373,9 @@ const Register = () => {
                     <Paperclip className="h-4 w-4" />
                     <span className="truncate">{f ? f.name : t("register.choose_file")}</span>
                     <input type="file" className="sr-only" accept={accept || undefined}
-                      onChange={(e) => { const file = e.target.files?.[0]; setFiles((prev) => { const n = { ...prev }; if (file) n[code] = file; else delete n[code]; return n; }); }} />
+                      onChange={(e) => { void choisirFichier(p, e.target.files?.[0]); }} />
                   </label>
+                  {fileErrors[code] && <p role="alert" className="text-xs text-destructive">{fileErrors[code]}</p>}
                   {!!p.typesAutorises?.length && <p className="text-xs text-muted-foreground">{t("register.formats", { formats: p.typesAutorises.join(", ") })}</p>}
                 </div>
               );

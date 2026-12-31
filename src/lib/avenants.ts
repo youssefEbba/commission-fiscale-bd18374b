@@ -38,7 +38,11 @@ export const AVENANT_VIEW_PERMS = [
 export const AVENANT_RECAP_TOLERANCE = 1;
 
 export const canDeposerAvenant = (certStatut: CertificatStatut | undefined | null, has: (p: string) => boolean) =>
-  !!certStatut && CERTIFICAT_STATUTS_AVENANT.includes(certStatut) && has("modification.submit");
+  !!certStatut && CERTIFICAT_STATUTS_AVENANT.includes(certStatut) && peutDeposerAvenants(has);
+
+/** Dépôt d'avenant : droit de dépôt, mais pas pour qui valide les avenants (le Président). */
+export const peutDeposerAvenants = (has: (p: string) => boolean) =>
+  has("modification.submit") && !has("modification.president.validate");
 
 /**
  * Pièces obligatoires de la GED (`MODIFICATION_CI`, dépôt) avec leur état jointe / manquante.
@@ -90,7 +94,7 @@ export type AvenantGesteMode = "direct" | "admin" | null;
 
 export interface AvenantActions {
   priseEnCharge: AvenantGesteMode;
-  /** Rejet à l'examen (DGTCP) ou à la validation (Président / administrateur). */
+  /** Rejet à la validation seulement (Président, ou administrateur avec motif) — note du 23/12/2026. */
   rejet: AvenantGesteMode;
   validation: AvenantGesteMode;
   application: boolean;
@@ -103,7 +107,6 @@ export function avenantActions(a: Pick<AvenantDto, "statut" | "demandeCorrection
     return {
       ...none,
       priseEnCharge: has("modification.dgtcp.analyze") ? "direct" : admin ? "admin" : null,
-      rejet: has("modification.dgtcp.analyze") ? "direct" : null,
     };
   }
   // Une fois la demande de correction créée (avenant financier), c'est elle qui décide de la suite.
@@ -289,6 +292,11 @@ export function initialAvenantRecap(
 
 export interface SoldePreviewLine {
   key: "cordon" | "tva" | "tva_import";
+  /** Enveloppe actuelle (montant accordé avant l'avenant). */
+  enveloppe: number | null;
+  /** Nouvelle enveloppe saisie. */
+  nouvelleEnveloppe: number | null;
+  /** Consommé = enveloppe − solde, jamais négatif. */
   consomme: number | null;
   soldeAvant: number | null;
   soldeApres: number | null;
@@ -302,9 +310,18 @@ export function previewSoldesApresAvenant(
   r: AvenantRecapForm,
 ): SoldePreviewLine[] {
   const line = (key: SoldePreviewLine["key"], montantAvant?: number | null, soldeAvant?: number | null, nouveau?: number | null): SoldePreviewLine => {
-    const consomme = montantAvant != null && soldeAvant != null ? montantAvant - soldeAvant : null;
-    const soldeApres = consomme != null && nouveau != null ? nouveau - consomme : null;
-    return { key, consomme, soldeAvant: soldeAvant ?? null, soldeApres, insuffisant: soldeApres != null && soldeApres < -0.005 };
+    // Consommé = enveloppe − solde, ramené à 0 si le solde dépasse l'enveloppe (jamais négatif).
+    const consomme = montantAvant != null && soldeAvant != null ? Math.max(0, Math.round((montantAvant - soldeAvant) * 100) / 100) : null;
+    const soldeApres = consomme != null && nouveau != null ? Math.round((nouveau - consomme) * 100) / 100 : null;
+    return {
+      key,
+      enveloppe: montantAvant ?? null,
+      nouvelleEnveloppe: nouveau ?? null,
+      consomme,
+      soldeAvant: soldeAvant ?? null,
+      soldeApres,
+      insuffisant: soldeApres != null && soldeApres < -0.005,
+    };
   };
   return [
     line("cordon", cert?.montantCordon, cert?.soldeCordon, toNumber(r.montantCordon)),

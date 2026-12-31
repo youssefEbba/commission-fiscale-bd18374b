@@ -54,6 +54,9 @@ import { certificatAmountRestriction, canManuallySetCertificatStatus, type Utili
 import { RecuDepotCard } from "@/components/documents/RecuDepotCard";
 import { peutVoirRecu } from "@/lib/recuDepot";
 import { recuMiseEnPlace } from "@/lib/recuDepotPdf";
+import { correspondReference, refMiseEnPlace } from "@/lib/numerotation";
+import { ReferenceDepotLigne } from "@/components/common/ReferenceDepotLigne";
+import { isRouteUnavailable } from "@/lib/submission";
 
 // Couleurs de badge par statut — décoratives, conservées en dur (cohérence UI cross-module).
 const STATUT_COLORS = CERTIFICAT_STATUT_COLORS;
@@ -241,7 +244,7 @@ const MiseEnPlaceDetail = () => {
       .catch(() => { /* fallback déjà en place */ });
   }, []);
 
-  usePageTitle("mise_en_place:detail.title", { ref: certificat?.reference || "—" });
+  usePageTitle("mise_en_place:detail.title", { ref: refMiseEnPlace(certificat) });
 
   if (loading) {
     return (
@@ -309,24 +312,41 @@ const MiseEnPlaceDetail = () => {
   const canTransmettreTresor = circuitTresor && role === "DGTCP" && (c.statut === "EN_CONTROLE" || c.statut === "A_RECONTROLER");
   const transmissionBloquee = dgtcpMontantsRequired || myHasOpenRejet;
 
+  /**
+   * Le crédit reçoit son numéro (52/2026) avant la génération du certificat à signer : c'est lui qui est imprimé.
+   * Route absente (serveur plus ancien) : la transmission numérote elle-même, le certificat garde la référence actuelle.
+   */
+  const certificatNumerote = async (): Promise<CertificatCreditDto> => {
+    try {
+      return { ...c, ...(await certificatCreditApi.attribuerNumero(c.id)) };
+    } catch (e) {
+      if (isRouteUnavailable(e)) return c;
+      throw e;
+    }
+  };
+  const nomCertificatASigner = (x: CertificatCreditDto) =>
+    `certificat-a-signer-${String(x.reference || x.numero || "credit").replace(/[^a-z0-9_-]/gi, "_")}.pdf`;
+
   const handleTransmettre = async () => {
     setConfirmTransmission(false);
     setTransmitting(true);
     try {
-      const blob = await generateCertificatToSignPdf(c, { entreprise, marche, convention, autorite }, { save: false });
-      const nom = `certificat-a-signer-${String(c.reference || c.numero || c.id).replace(/[^a-z0-9_-]/gi, "_")}.pdf`;
+      const cn = await certificatNumerote();
+      const blob = await generateCertificatToSignPdf(cn, { entreprise, marche, convention, autorite }, { save: false });
+      const nom = nomCertificatASigner(cn);
       await certificatCreditApi.transmettrePresident(c.id, new File([blob], nom, { type: "application/pdf" }));
       okToast(t("mise_en_place:toast.transmis_president"));
       fetchData();
     } catch (e: any) {
-      errToast(e.message);
+      errToast(formatApiErrorMessage(e));
     } finally { setTransmitting(false); }
   };
 
   /** Circuit « Trésor » : même certificat que la DGTCP, transmis par l'administrateur à sa place. */
   const handleTransmettreAdmin = async (motif: string) => {
-    const blob = await generateCertificatToSignPdf(c, { entreprise, marche, convention, autorite }, { save: false });
-    const nom = `certificat-a-signer-${String(c.reference || c.numero || c.id).replace(/[^a-z0-9_-]/gi, "_")}.pdf`;
+    const cn = await certificatNumerote();
+    const blob = await generateCertificatToSignPdf(cn, { entreprise, marche, convention, autorite }, { save: false });
+    const nom = nomCertificatASigner(cn);
     await certificatCreditApi.transmettrePresidentAdmin(c.id, new File([blob], nom, { type: "application/pdf" }), motif);
   };
 
@@ -460,7 +480,7 @@ const MiseEnPlaceDetail = () => {
       setMotifRejet("");
       fetchData();
     } catch (e: any) {
-      errToast(e.message);
+      errToast(formatApiErrorMessage(e));
     } finally { setRejecting(false); }
   };
 
@@ -527,13 +547,14 @@ const MiseEnPlaceDetail = () => {
                 <Award className="h-6 w-6 text-primary shrink-0" />
                 <span className="truncate">
                   {role === "AUTORITE_CONTRACTANTE"
-                    ? t("mise_en_place:detail.header_view", { ref: c.reference || "—" })
-                    : t("mise_en_place:detail.header_process", { ref: c.reference || "—" })}
+                    ? t("mise_en_place:detail.header_view", { ref: refMiseEnPlace(c) })
+                    : t("mise_en_place:detail.header_process", { ref: refMiseEnPlace(c) })}
                 </span>
               </h1>
               <p className="text-muted-foreground text-sm mt-1">
                 {role === "AUTORITE_CONTRACTANTE" ? t("mise_en_place:detail.header_subtitle_view") : t("mise_en_place:detail.header_subtitle_process")}
               </p>
+              <ReferenceDepotLigne dossier={c} />
             </div>
           </div>
           <Badge className={`shrink-0 self-start mt-1 text-sm px-3 py-1 whitespace-nowrap ${STATUT_COLORS[c.statut]}`}>
@@ -911,7 +932,12 @@ const MiseEnPlaceDetail = () => {
                     </Button>
                   )}
                   {tabCanRejetTemp && (
-                    <Button variant="destructive" size="sm" className="h-7 text-xs" onClick={() => { setShowRejetTemp(true); setRejetTempMotif(""); setRejetTempDocs([]); }}>
+                    <Button variant="outline" size="sm" className="h-7 text-xs text-amber-600 border-amber-300" onClick={() => { setShowRejetTemp(true); setRejetTempMotif(""); setRejetTempDocs([]); }}>
+                      <AlertTriangle className="h-3.5 w-3.5 me-1" /> {t("mise_en_place:actions.reject_temp")}
+                    </Button>
+                  )}
+                  {tabCanRejetTemp && canAnnuler && (
+                    <Button variant="destructive" size="sm" className="h-7 text-xs" onClick={() => { setMotifRejet(""); setShowReject(true); }}>
                       <XCircle className="h-3.5 w-3.5 me-1" /> {t("mise_en_place:actions.reject")}
                     </Button>
                   )}
@@ -1057,7 +1083,7 @@ const MiseEnPlaceDetail = () => {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              {t("mise_en_place:dialogs.rejet_temp.subtitle", { ref: c.reference || "—", entreprise: entrepriseName })}
+              {t("mise_en_place:dialogs.rejet_temp.subtitle", { ref: refMiseEnPlace(c), entreprise: entrepriseName })}
             </p>
             <div className="space-y-2">
               <Label>{t("mise_en_place:dialogs.rejet_temp.motif_label")}</Label>
@@ -1310,7 +1336,7 @@ const MiseEnPlaceDetail = () => {
           onOpenMontantsAdmin={amountRestriction ? undefined : () => openMontantsDialog(true)}
           onGenerateCertificatToSign={() => trackDocumentTask(`generate:cert-sign:${c.id}`, "generate", undefined, () => generateCertificatToSignPdf(c, { entreprise, marche, convention, autorite }))}
           circuitTresor={circuitTresor}
-          reference={String(c.reference || c.numero || c.id)}
+          reference={refMiseEnPlace(c)}
           montantsRenseignes={c.montantCordon != null}
           rejetOuvert={decisions.some(d => d.decision === "REJET_TEMP" && d.rejetTempStatus !== "RESOLU")}
           onTransmettreAdmin={circuitTresor ? handleTransmettreAdmin : undefined}
@@ -1362,7 +1388,7 @@ const MiseEnPlaceDetail = () => {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">{t("mise_en_place:dialogs.reject.subtitle", { ref: c.reference || "—", entreprise: entrepriseName })}</p>
+            <p className="text-sm text-muted-foreground">{t("mise_en_place:dialogs.reject.subtitle", { ref: refMiseEnPlace(c), entreprise: entrepriseName })}</p>
             <div className="space-y-2">
               <Label>{t("mise_en_place:dialogs.reject.motif_label")}</Label>
               <Textarea placeholder={t("mise_en_place:dialogs.reject.motif_placeholder")} value={motifRejet} onChange={(e) => setMotifRejet(e.target.value)} className="min-h-[100px]" />
@@ -1389,7 +1415,7 @@ const MiseEnPlaceDetail = () => {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              {t("mise_en_place:dialogs.annul_confirm.description", { ref: c.reference || "—" })}
+              {t("mise_en_place:dialogs.annul_confirm.description", { ref: refMiseEnPlace(c) })}
             </p>
             <p className="text-sm text-muted-foreground">
               {t("mise_en_place:dialogs.annul_confirm.warning")}
@@ -1426,7 +1452,7 @@ const MiseEnPlaceDetail = () => {
         <PresidentSignDialog
           open={certSignOpen}
           onOpenChange={setCertSignOpen}
-          filename={`certificat-credit-impots-${String(c.reference || c.numero || c.id).replace(/[^a-z0-9_-]/gi, "_")}.pdf`}
+          filename={`certificat-credit-impots-${String(c.reference || c.numero || "credit").replace(/[^a-z0-9_-]/gi, "_")}.pdf`}
           generate={(apposition) => generateCertificatToSignPdf(c, { entreprise, marche, convention, autorite }, { apposition, save: false })}
           upload={async (file, mode) => { await certificatCreditApi.uploadDocument(c.id, "CERTIFICAT_CREDIT_IMPOTS", file, undefined, mode); }}
           onDone={fetchData}
@@ -1435,7 +1461,7 @@ const MiseEnPlaceDetail = () => {
       <ConfirmAmountDialog
         open={confirmTransmission}
         onOpenChange={setConfirmTransmission}
-        title={t("mise_en_place:detail.tresor.confirm_title", { ref: c.reference || "—" })}
+        title={t("mise_en_place:detail.tresor.confirm_title", { ref: refMiseEnPlace(c) })}
         description={t("mise_en_place:detail.tresor.confirm_text")}
         amountLabel={t("mise_en_place:detail.president.confirm_amount")}
         amount={fmtAmt((Number(c.montantCordon) || 0) + (Number(c.montantTVAInterieure) || 0))}
@@ -1452,7 +1478,7 @@ const MiseEnPlaceDetail = () => {
       <ConfirmAmountDialog
         open={confirmOuverture}
         onOpenChange={setConfirmOuverture}
-        title={t("mise_en_place:detail.president.confirm_title", { ref: c.reference || "—" })}
+        title={t("mise_en_place:detail.president.confirm_title", { ref: refMiseEnPlace(c) })}
         description={t("mise_en_place:detail.president.confirm_text")}
         amountLabel={t("mise_en_place:detail.president.confirm_amount")}
         amount={fmtAmt(c.montantTotal ?? ((Number(c.montantCordon) || 0) + (Number(c.montantTVAInterieure) || 0)))}

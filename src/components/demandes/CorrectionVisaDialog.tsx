@@ -39,7 +39,7 @@ const CorrectionVisaDialog = ({ demande, role, onClose, onDone }: Props) => {
 
   // Repli si l'état serveur est illisible : document déduit des crédits + liste des pièces.
   const [fallbackDocPresent, setFallbackDocPresent] = useState<boolean | null>(null);
-  const fallbackDocType = requiredPreVisaDocCorrection(role, resolveCredits(demande));
+  const fallbackDocType = requiredPreVisaDocCorrection(role, resolveCredits(demande), demande?.decisions);
   const docType = row ? row.codeDocumentRequis : visaState.error ? fallbackDocType : null;
   const docPresent = row ? row.documentRequisPresent : fallbackDocPresent === true;
   const needsFile = !!docType && !docPresent;

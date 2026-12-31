@@ -65,6 +65,7 @@ const VerificationPublique = lazy(() => import("./pages/VerificationPublique"));
 const SuiviRattachement = lazy(() => import("./pages/SuiviRattachement"));
 const ArchiveCredits = lazy(() => import("./pages/ArchiveCredits"));
 const ArchiveLotDetail = lazy(() => import("./pages/ArchiveLotDetail"));
+const ArchiveRattachements = lazy(() => import("./pages/ArchiveRattachements"));
 const ReferentielSecteurs = lazy(() => import("./pages/ReferentielSecteurs"));
 const ReferentielFinancement = lazy(() => import("./pages/ReferentielFinancement"));
 const SatisfactionDashboard = lazy(() => import("./pages/SatisfactionDashboard"));
@@ -263,6 +264,11 @@ const App = () => (
             <Route path="/dashboard/archive/credits" element={
               <ProtectedRoute allowedRoles={["ADMIN_SI"]}>
                 <ArchiveCredits />
+              </ProtectedRoute>
+            } />
+            <Route path="/dashboard/archive/rattachements" element={
+              <ProtectedRoute allowedRoles={["DGTCP", "PRESIDENT", "ADMIN_SI"]} permission="archive.rattacher">
+                <ArchiveRattachements />
               </ProtectedRoute>
             } />
             <Route path="/dashboard/archive/lots/:id" element={

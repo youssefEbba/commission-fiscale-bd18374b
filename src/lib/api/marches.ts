@@ -1,4 +1,5 @@
 import { apiFetch, normalizeDocs } from "./client";
+import type { ArchiveEntite } from "./reporting";
 import type { DecisionCorrectionDto, DocumentDto } from "./demandes";
 export type StatutMarche = "EN_COURS" | "AVENANT" | "CLOTURE" | "ANNULE";
 
@@ -124,7 +125,11 @@ export const marcheApi = {
       rawBody: formData,
     });
   },
-  updateStatut: (id: number, statut: StatutMarche) => apiFetch<MarcheDto>(`/marches/${id}`, { method: "PUT", body: { statut } }),
+  /**
+   * Annulation d'un marché (`marche.manage`). 409 si une demande de correction est en instruction
+   * sur le marché ou si un crédit non annulé en est né : message du serveur affiché tel quel.
+   */
+  annuler: (id: number) => apiFetch<MarcheDto>(`/marches/${id}/annulation`, { method: "POST" }),
 };
 
 // Délégués (AC -> UPM/UEP)
@@ -194,13 +199,20 @@ export interface CertificatCreditDto extends CertificatRecapFiscal {
   equipementsPresents?: boolean | null;
   id: number;
   reference?: string;
+  /** Référence de dépôt remplacée par le numéro final (ex. CR-0003-12-2026), `null` sinon. */
+  referenceDepot?: string | null;
   numero?: string;
-  autoriteContractanteNom?: string;
+  /** Crédit repris de l'archive : l'autorité, l'entreprise, la convention ou le marché peuvent manquer (null). */
+  autoriteContractanteNom?: string | null;
   autoriteContractanteMinistereTutelleNom?: string;
   autoriteContractanteMinistereTutelleCode?: string;
-  entrepriseId?: number;
-  entrepriseNom?: string;
-  entrepriseRaisonSociale?: string;
+  entrepriseId?: number | null;
+  entrepriseNom?: string | null;
+  entrepriseRaisonSociale?: string | null;
+  /** Crédit repris : NIF lu dans le fichier de l'ancienne application (titulaire pas encore rattaché). */
+  nifArchive?: string | null;
+  /** Crédit repris : entités encore à rattacher (non bloquant, sauf l'entreprise avant une utilisation). */
+  entitesManquantes?: ArchiveEntite[] | null;
   statut: CertificatStatut;
   /**
    * Circuit « Trésor » : la DGTCP instruit seule, ouvre le crédit et transmet le certificat au

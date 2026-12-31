@@ -64,7 +64,7 @@
   "create": {
     "title_create": "Renonciation aux importations",
     "title_resubmit": "Renvoyer la demande",
-    "intro_create": "Transférer un montant du solde Cordon (douane) vers le solde TVA intérieure du même certificat.",
+    "intro_create": "Renonciation aux importations : le reste de TVA déductible du cordon est versé au crédit intérieur du même certificat.",
     "intro_resubmit": "Certificat {{cert}} — les anciennes pièces seront désactivées, vous devrez re-déposer les pièces.",
     "certificat_label": "Certificat (ouvert ou modifié)",
     "certificat_placeholder": "Sélectionner un certificat",
@@ -83,7 +83,8 @@
     "pieces_help": "Pièces paramétrées dans la GED. Celles marquées * sont obligatoires ; les autres sont facultatives.",
     "btn_create": "Créer la demande",
     "btn_resubmit": "Renvoyer la demande",
-    "btn_cancel": "Annuler"
+    "btn_cancel": "Annuler",
+    "droits_perdus": "Attention : le solde des droits et taxes douaniers ({{montant}}) sera ramené à zéro. Ces droits ne sont pas transférés et seront perdus."
   },
   "rejet_temp": {
     "dialog_title": "Rejet temporaire — Transfert {{ref}}",
@@ -191,6 +192,7 @@
     "history_subtitle": "Dossier clos — {{statut}}. Visas posés : qui et quand.",
     "non_intervenu": "N'est pas intervenu",
     "visa_confirm_title": "Apposer votre visa ?",
-    "visa_confirm_desc": "Votre visa sur le transfert {{ref}} est irréversible ; le dossier passera à la direction suivante."
+    "visa_confirm_desc": "Votre visa sur le transfert {{ref}} est irréversible ; le dossier passera à la direction suivante.",
+    "visa_confirm_action": "Apposer mon visa"
   }
 }

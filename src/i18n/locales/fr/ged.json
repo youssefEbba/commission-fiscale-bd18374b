@@ -39,7 +39,8 @@
     },
     "inject": {
       "badge": "Déposé par le Président"
-    }
+    },
+    "mise_en_place_en_cours": "mise en place en cours"
   },
   "document": {
     "required_section_title": "Documents requis",
@@ -82,7 +83,7 @@
   "toast": {
     "success_title": "Succès",
     "error_title": "Erreur",
-    "upload_success_desc": "Document uploadé avec succès",
+    "upload_success_desc": "Document enregistré",
     "upload_error_fallback": "Échec de l'upload",
     "delete_success_desc": "Document supprimé",
     "replace_success_desc": "Document remplacé",

@@ -11,7 +11,7 @@ describe("pièces réclamables en rejet temporaire (GED)", () => {
     const opts = toGedPieceOptions([
       req({ id: 1, codeDocument: "DEMANDE_MOTIVEE_TRANSFERT", typeDocument: "ANCIEN", libelle: "Demande motivée signée" }),
     ]);
-    expect(opts).toEqual([{ code: "DEMANDE_MOTIVEE_TRANSFERT", label: "Demande motivée signée", obligatoire: true, typesAutorises: ["PDF"] }]);
+    expect(opts).toEqual([{ code: "DEMANDE_MOTIVEE_TRANSFERT", label: "Demande motivée signée", obligatoire: true, typesAutorises: ["PDF"], deposable: true }]);
   });
 
   it("ne propose qu'une fois une pièce paramétrée en double, dans l'ordre d'affichage", () => {

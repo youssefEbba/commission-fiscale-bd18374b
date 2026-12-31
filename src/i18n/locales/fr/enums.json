@@ -238,6 +238,8 @@
     "LISTE_CREDITS_A_CLOTURER": "Liste des crédits à clôturer",
     "RECU_DEPOT": "Reçu de dépôt",
     "MANDAT_REPRESENTATION": "Mandat de représentation",
+    "PIECE_IDENTITE": "Pièce d'identité",
+    "REGISTRE_COMMERCE": "Registre du commerce",
     "OFFRE_FISCALE": "Offre fiscale",
     "OFFRE": "Offre",
     "DQE": "DQE (détail quantitatif et estimatif)",
@@ -287,7 +289,12 @@
     "RECEPTION_DEFINITIVE": "Réception définitive",
     "SOLDE_ZERO": "Solde à zéro",
     "EXPIRATION_VALIDITE": "Expiration de validité",
-    "RENONCIATION": "Renonciation"
+    "RENONCIATION": "Renonciation",
+    "ERREUR_MATERIELLE": "Erreur matérielle",
+    "RESILIATION_MARCHE": "Résiliation du marché",
+    "FRAUDE": "Fraude",
+    "DECISION_JUSTICE": "Décision de justice",
+    "AUTRE": "Autre"
   },
   "type_operation_cloture": {
     "CLOTURE": "Clôture",

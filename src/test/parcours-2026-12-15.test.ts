@@ -8,8 +8,8 @@ describe("Fiche 6 — ordre des visas affiché", () => {
     expect(requiredVisasCorrection({ creditExterieur: 100, creditInterieur: 50 } as never)).toEqual(["DGD", "DGI", "DGB", "DGTCP"]);
   });
 
-  it("crédit intérieur seul : DGI d'abord, le Trésor en dernier", () => {
-    expect(requiredVisasCorrection({ creditExterieur: 0, creditInterieur: 50 } as never)).toEqual(["DGI", "DGD", "DGB", "DGTCP"]);
+  it("crédit intérieur seul : la DGD d'abord aussi (note du 23/12/2026), le Trésor en dernier", () => {
+    expect(requiredVisasCorrection({ creditExterieur: 0, creditInterieur: 50 } as never)).toEqual(["DGD", "DGI", "DGB", "DGTCP"]);
   });
 
   it("les quatre directions visent toujours", () => {

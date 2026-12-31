@@ -444,7 +444,7 @@ const Utilisateurs = () => {
         <Tabs value={activeTab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); return sp; }, { replace: true })}>
           <TabsList>
             <TabsTrigger value="all">Tous ({users.length})</TabsTrigger>
-            <TabsTrigger value="pending"><Clock className="h-3 w-3 mr-1" /> En attente ({pending.length})</TabsTrigger>
+            <TabsTrigger value="pending"><Clock className="h-3 w-3 mr-1" /> Désactivés ({pending.length})</TabsTrigger>
             {canManageResetRequests && (
               <TabsTrigger value="reset">
                 <KeyRound className="h-3 w-3 mr-1" /> Demandes de reset ({resetRequests.length})

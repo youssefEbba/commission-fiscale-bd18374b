@@ -33,6 +33,10 @@ import { type UtilisationPresence } from "@/lib/certificatEditability";
 import { canManageArchiveCredit } from "@/lib/archiveCreditGestion";
 import { resultatDebitVisible } from "@/lib/utilisationCircuit";
 import { ArchiveCreditActions } from "@/components/archive/ArchiveCreditActions";
+import { RattacherCreditDialog } from "@/components/archive/RattacherCreditDialog";
+import { EntrepriseARattacher, RattachementBadge } from "@/components/archive/EntrepriseARattacher";
+import { ARCHIVE_RATTACHER_PERMISSION, cibleDepuisCredit, creditUtilisable, entitesARattacher } from "@/lib/archiveReprise";
+import { ReferenceDepotLigne } from "@/components/common/ReferenceDepotLigne";
 
 const STATUT_COLORS_CERT = CERTIFICAT_STATUT_COLORS;
 
@@ -51,6 +55,7 @@ const CertificatDetail = () => {
   const [loading, setLoading] = useState(true);
   // Relit la fiche après une correction du rattachement (crédit repris de l'archive).
   const [reloadKey, setReloadKey] = useState(0);
+  const [rattacherOpen, setRattacherOpen] = useState(false);
 
   // GED documents state
   const [showGed, setShowGed] = useState(false);
@@ -211,7 +216,13 @@ const CertificatDetail = () => {
               {t("certificats:detail.title", { ref: certRef })}
             </h1>
             <p className="text-muted-foreground text-sm mt-1">{t("certificats:detail.subtitle")}</p>
+            <ReferenceDepotLigne dossier={c} />
+            <RattachementBadge credit={c} className="mt-1" />
           </div>
+          {/* Reprise 2026 : rattacher l'entreprise, l'autorité, la convention ou le marché qui manque. */}
+          {hasPermission(ARCHIVE_RATTACHER_PERMISSION) && entitesARattacher(c).length > 0 && (
+            <Button onClick={() => setRattacherOpen(true)}>{t("archive:rattacher.ouvrir")}</Button>
+          )}
           <Button variant="outline" onClick={openGed}>
             <FileText className="h-4 w-4 me-2" /> {t("certificats:detail.ged_button")}
           </Button>
@@ -227,7 +238,7 @@ const CertificatDetail = () => {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">{t("certificats:detail.cards.entreprise")}</p>
-                  <p className="font-semibold text-sm">{c.entrepriseRaisonSociale || c.entrepriseNom || "—"}</p>
+                  <p className="font-semibold text-sm"><EntrepriseARattacher credit={c} /></p>
                 </div>
               </div>
             </CardContent>
@@ -425,9 +436,12 @@ const CertificatDetail = () => {
                 {t("certificats:detail.utilisations.title", { count: utilisations.length })}
               </CardTitle>
               {c.statut === "OUVERT" && peutSoumettreUtilisation(hasPermission) && (
-                <Button size="sm" onClick={() => navigate("/dashboard/utilisations")}>
-                  <Plus className="h-4 w-4 me-2" /> {t("certificats:detail.utilisations.new")}
-                </Button>
+                <div className="flex flex-col items-end gap-1">
+                  <Button size="sm" onClick={() => navigate("/dashboard/utilisations")} disabled={!creditUtilisable(c)}>
+                    <Plus className="h-4 w-4 me-2" /> {t("certificats:detail.utilisations.new")}
+                  </Button>
+                  {!creditUtilisable(c) && <p className="text-xs text-muted-foreground max-w-xs text-end">{t("archive:reprise.utilisation_bloquee")}</p>}
+                </div>
               )}
             </div>
           </CardHeader>
@@ -486,6 +500,18 @@ const CertificatDetail = () => {
         <AvenantsCertificatCard certificat={c} />
 
         <DiscussionCommissionPanel contexte="CERTIFICAT" dossierId={c.id} dossierStatut={c.statut as string} />
+
+        {rattacherOpen && (
+          <RattacherCreditDialog
+            cible={cibleDepuisCredit(c)}
+            onClose={() => setRattacherOpen(false)}
+            onDone={(ligne) => {
+              setRattacherOpen(false);
+              toast({ title: ligne.manquants?.length ? t("archive:rattacher.fait_partiel") : t("archive:rattacher.fait") });
+              setReloadKey((k) => k + 1);
+            }}
+          />
+        )}
 
         {canManageArchiveCredit(hasPermission, c.reference) && (
           <Card>

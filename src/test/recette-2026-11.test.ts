@@ -67,6 +67,24 @@ describe("A38 / A23 / A04 — libellés", () => {
     expect(tTypeDocument("MANDAT_REPRESENTATION")).toBe("Mandat de représentation");
     expect(tTypeDocument("OFFRE_FISCALE")).toBe("Offre fiscale");
   });
+  it("les justificatifs d'une demande de compte ont un libellé, dans les deux langues", async () => {
+    await i18n.changeLanguage("ar");
+    expect(tTypeDocument("PIECE_IDENTITE")).toBe("وثيقة الهوية");
+    expect(tTypeDocument("REGISTRE_COMMERCE")).toBe("السجل التجاري");
+    await i18n.changeLanguage("fr");
+    expect(tTypeDocument("PIECE_IDENTITE")).toBe("Pièce d'identité");
+    expect(tTypeDocument("REGISTRE_COMMERCE")).toBe("Registre du commerce");
+  });
+  it("les demandes de compte ne sont jamais présentées comme validées par le Président seul", async () => {
+    const cles = ["auth:register.subtitle", "auth:register.email_hint", "auth:register.entite_absente_hint", "auth:register.done.next_1"];
+    const notices = ["rattachement:users_notice", "rattachement:delegues_notice"];
+    await i18n.changeLanguage("ar");
+    for (const cle of cles) { expect(i18n.exists(cle)).toBe(true); expect(i18n.t(cle)).not.toMatch(/الرئيس(?!ية)/); }
+    for (const cle of notices) expect(i18n.t(cle)).toContain("الرئيس أو المسؤول");
+    await i18n.changeLanguage("fr");
+    for (const cle of cles) { expect(i18n.exists(cle)).toBe(true); expect(i18n.t(cle)).not.toMatch(/Président/); }
+    for (const cle of notices) expect(i18n.t(cle)).toContain("validée par le Président ou l'administrateur");
+  });
 });
 
 describe("A31 — échec d'envoi de document en 503", () => {

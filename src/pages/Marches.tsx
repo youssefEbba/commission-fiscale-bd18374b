@@ -46,7 +46,7 @@ const STATUT_COLORS = MARCHE_STATUT_COLORS;
 const Marches = () => {
   const { t } = useTranslation();
   usePageTitle("marches:list.title");
-  const { user, hasRole } = useAuth();
+  const { user, hasRole, hasPermission } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const isAC = hasRole(["AUTORITE_CONTRACTANTE"]);
@@ -285,13 +285,13 @@ const Marches = () => {
     if (!cancelMarche) return;
     setCancelling(true);
     try {
-      await marcheApi.updateStatut(cancelMarche.id, "ANNULE");
+      await marcheApi.annuler(cancelMarche.id);
       toast({ title: okTitle, description: t("marches:toast.cancelled") });
       setCancelOpen(false);
       setCancelMarche(null);
       fetchMarches();
     } catch (e: any) {
-      toast({ title: errTitle, description: e.message, variant: "destructive" });
+      toast({ title: errTitle, description: formatApiErrorMessage(e), variant: "destructive" });
     } finally {
       setCancelling(false);
     }
@@ -301,6 +301,10 @@ const Marches = () => {
     if (editing && !canEditMarche(editing.statut)) return;
     if (!form.numeroMarche?.trim()) {
       toast({ title: errTitle, description: t("marches:form.errors.numero_required"), variant: "destructive" });
+      return;
+    }
+    if (!form.intitule?.trim()) {
+      toast({ title: errTitle, description: t("marches:form.errors.intitule_required"), variant: "destructive" });
       return;
     }
     if (montants.ht == null || isNaN(montants.ht)) {
@@ -630,7 +634,7 @@ const Marches = () => {
               <Input value={form.numeroMarche} onChange={e => setForm(f => ({ ...f, numeroMarche: e.target.value }))} placeholder={t("marches:form.numero_placeholder")} />
             </div>
             <div className="space-y-2">
-              <Label>{t("marches:form.intitule")} <span className="text-muted-foreground text-xs">{t("marches:form.intitule_hint")}</span></Label>
+              <Label>{t("marches:form.intitule")} * <span className="text-muted-foreground text-xs">{t("marches:form.intitule_hint")}</span></Label>
               <Input maxLength={500} value={form.intitule || ""} onChange={e => setForm(f => ({ ...f, intitule: e.target.value }))} placeholder={t("marches:form.intitule_placeholder")} />
             </div>
             <div className="space-y-2">
@@ -736,9 +740,12 @@ const Marches = () => {
                 {delegues.filter(d => !(assignMarche?.delegueIds || []).includes(d.id)).length === 0 && (
                   <p className="text-sm text-muted-foreground">{t("marches:assign.all_assigned")}</p>
                 )}
-                <Button variant="outline" size="sm" className="w-full" onClick={() => setShowCreateDelegue(true)}>
-                  <UserRoundPlus className="h-4 w-4 me-2" /> {t("marches:assign.create_new")}
-                </Button>
+                {/* Le serveur refuse la création d'un représentant à l'autorité : bouton réservé au droit delegue.create. */}
+                {hasPermission("delegue.create") && (
+                  <Button variant="outline" size="sm" className="w-full" onClick={() => setShowCreateDelegue(true)}>
+                    <UserRoundPlus className="h-4 w-4 me-2" /> {t("marches:assign.create_new")}
+                  </Button>
+                )}
               </>
             ) : (
               <div className="space-y-3 border rounded-lg p-4">

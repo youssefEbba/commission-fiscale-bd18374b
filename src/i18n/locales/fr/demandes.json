@@ -80,7 +80,7 @@
       "rejet_n": "Rejet {{n}}",
       "docs_demandes": "Docs demandés :",
       "responses": "Réponses :",
-      "document_uploaded": "Document uploadé",
+      "document_uploaded": "Document enregistré",
       "by": "Par : {{name}}",
       "on_date": "Le : {{date}}",
       "resolve_remaining": "Résolvez tous les rejets ouverts avant de pouvoir viser",
@@ -186,6 +186,9 @@
       "toast_desc": "Le visa a été posé à la place de {{role}}.",
       "error_title": "Échec du visa administrateur",
       "admin_motif": "Motif administrateur"
+    },
+    "rejet_definitif": {
+      "title": "Demande rejetée définitivement"
     }
   },
   "actions": {
@@ -307,6 +310,10 @@
       "cancel": "Annuler",
       "confirm_accept": "Confirmer l'acceptation",
       "confirm_reject": "Confirmer le rejet"
+    },
+    "soumettre_avenant": {
+      "title": "Soumettre la correction {{ref}} ?",
+      "description": "Cette demande de correction est issue de l'avenant {{avenant}} : ses pièces sont reprises dans la demande. Une fois soumise, elle part en instruction."
     }
   },
   "toast": {
@@ -322,8 +329,8 @@
     "decision_finale_applied_short": "Décision finale appliquée",
     "rejet_saved": "Rejet enregistré",
     "visa_applied": "Visa apposé avec succès",
-    "doc_uploaded_label": "{{label}} uploadé",
-    "doc_uploaded": "Document uploadé",
+    "doc_uploaded_label": "Document enregistré : {{label}}",
+    "doc_uploaded": "Document enregistré",
     "visa_temp_applied": "Visa temporaire apposé",
     "rejet_temp_saved": "Rejet temporaire enregistré",
     "demande_cancelled": "Demande annulée avec succès",

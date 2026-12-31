@@ -129,6 +129,10 @@ export interface DemandeRattachementDto {
   entiteNomAffiche?: string | null;
   /** true = l'entité n'existe pas encore et sera créée telle que décrite à l'approbation. */
   entiteNouvelle?: boolean;
+  /** Entreprise « à créer » dont le NIF appartient déjà à une entreprise enregistrée : l'approbation échouera. */
+  nifDejaEnregistre?: boolean;
+  /** Crédits repris de l'ancienne application portant ce NIF : rattachés à l'entreprise dès l'approbation. */
+  creditsReprisEnAttente?: number | null;
   entiteNom?: string | null;
   entiteSigle?: string | null;
   entiteNif?: string | null;

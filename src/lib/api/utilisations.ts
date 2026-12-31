@@ -32,7 +32,9 @@ export const utilisationCreditApi = {
   soumettre: (id: number) => apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/soumettre`, { method: "POST" }),
   /** Suppression définitive — réservée au statut BROUILLON. */
   remove: (id: number) => apiFetch<void>(`/utilisations-credit/${id}`, { method: "DELETE" }),
-  updateStatut: (id: number, statut: UtilisationStatut) => apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/statut?statut=${statut}`, { method: "PATCH" }),
+  /** `motif` obligatoire pour REJETEE (400 serveur sinon). */
+  updateStatut: (id: number, statut: UtilisationStatut, motif?: string) =>
+    apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/statut?statut=${statut}${motif ? `&motif=${encodeURIComponent(motif)}` : ""}`, { method: "PATCH" }),
   /** Visa DGD — annotation (AU_CI / A_PAYER) de chaque ligne + visa (statut → VISE). multipart/form-data avec scan optionnel du bulletin annoté. */
   visaDgd: (id: number, decisions: DecisionLigneRequest[], file?: File | null) => {
     const fd = new FormData();
@@ -81,6 +83,18 @@ export const utilisationCreditApi = {
     fd.append("file", file);
     return apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/correction-dgd`, { method: "POST", rawBody: fd });
   },
+  /**
+   * Circuit « Trésor », douane — la DGD valide le bulletin (DEMANDEE / A_RECONTROLER). Statut → EN_VERIFICATION.
+   * Motif facultatif ; obligatoire quand ADMIN_SI supplée la Douane.
+   */
+  validerBulletinDgd: (id: number, body: { motif?: string } = {}) =>
+    apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/validation-dgd`, { method: "POST", body }),
+  /**
+   * Circuit « Trésor », TVA intérieure — la DGI vise la liquidation (VALIDEE). Statut → VISE.
+   * Motif facultatif ; obligatoire quand ADMIN_SI supplée la DGI.
+   */
+  viserLiquidationDgi: (id: number, body: { motif?: string } = {}) =>
+    apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/visa-dgi`, { method: "POST", body }),
   /** Circuit « Trésor » — la DGTCP valide la liquidation du bulletin. Statut → VISE. */
   validerLiquidationTresor: (id: number) =>
     apiFetch<UtilisationCreditDto>(`/utilisations-credit/${id}/validation-tresor`, { method: "POST" }),

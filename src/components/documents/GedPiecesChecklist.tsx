@@ -15,7 +15,9 @@ interface Props {
 /** Sélection multiple des pièces à réclamer, limitée aux pièces actives de la GED du processus. */
 export function GedPiecesChecklist({ processus, value, onChange, className }: Props) {
   const { t } = useTranslation();
-  const { options, isLoading, error, refetch } = useGedPieces(processus);
+  const { options: toutes, isLoading, error, refetch } = useGedPieces(processus);
+  // Rejet temporaire : on ne réclame que les pièces que le demandeur dépose lui-même.
+  const options = toutes.filter((o) => o.deposable);
 
   const box = `grid grid-cols-1 gap-2 max-h-48 overflow-y-auto rounded-lg border border-border p-3 ${className ?? ""}`;
 

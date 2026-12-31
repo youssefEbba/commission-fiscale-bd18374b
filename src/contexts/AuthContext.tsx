@@ -7,13 +7,13 @@ export type AppRole = "PRESIDENT" | "DGD" | "DGTCP" | "DGI" | "DGB" | "ADMIN_SI"
 // Permissions granulaires par rôle
 const ROLE_PERMISSIONS_BASE: Record<AppRole, string[]> = {
   PRESIDENT: ["modification.view", "modification.president.queue.view", "modification.president.validate", "modification.president.reject", "transfert.president.validate", "transfert.president.reject", "mise_en_place.annuler", "mise_en_place.visa", "mise_en_place.rejet_temp", "mise_en_place.generer_certificat", "mise_en_place.valider_president", "convention.activate", "convention.update", "bailleur.update", "autorite.create", "autorite.update", "autorite.delete", "rattachement.validate", "parametre.manage"],
-  DGI: ["transfert.dgi.visa", "mise_en_place.annuler", "mise_en_place.visa", "mise_en_place.rejet_temp"],
+  DGI: ["convention.validate", "convention.reject", "transfert.dgi.visa", "mise_en_place.annuler", "mise_en_place.visa", "mise_en_place.rejet_temp", "utilisation.interieur.dgi.decision"],
   DGTCP: ["modification.view", "modification.dgtcp.queue.view", "modification.dgtcp.analyze", "modification.dgtcp.propose", "transfert.dgtcp.update", "mise_en_place.annuler", "mise_en_place.visa", "mise_en_place.rejet_temp", "mise_en_place.montants", "mise_en_place.dgtcp.validate", "mise_en_place.dgtcp.reject", "mise_en_place.ouvrir", "convention.activate", "utilisation.dgtcp.cloturer"],
-  DGB: [],
-  DGD: ["transfert.dgd.visa", "mise_en_place.visa", "mise_en_place.rejet_temp"],
+  DGB: ["convention.validate", "convention.reject"],
+  DGD: ["transfert.dgd.visa", "mise_en_place.visa", "mise_en_place.rejet_temp", "utilisation.douane.dgd.quittance.visa"],
   AUTORITE_CONTRACTANTE: ["modification.view", "modification.submit", "modification.document.upload", "convention.activate", "convention.update", "convention.annuler", "delegue.list", "delegue.update", "delegue.disable", "mise_en_place.annuler", "mise_en_place.creer", "mise_en_place.soumettre"],
   ENTREPRISE: ["modification.view", "modification.submit", "modification.document.upload", "transfert.submit", "transfert.annuler", "transfert.entreprise.rejet.repondre"],
-  ADMIN_SI: ["modification.view", "modification.admin_override", "parametre.manage", "autorite.create", "autorite.update", "autorite.delete", "convention.update", "bailleur.update", "archive.import"],
+  ADMIN_SI: ["modification.view", "modification.admin_override", "parametre.manage", "autorite.create", "autorite.update", "autorite.delete", "convention.update", "bailleur.update", "archive.import", "utilisation.admin_override"],
   AUTORITE_UPM: ["convention.activate", "convention.update", "convention.annuler"],
   AUTORITE_UEP: ["convention.activate", "convention.update", "convention.annuler"],
   SOUS_TRAITANT: [],
@@ -36,6 +36,11 @@ const ROLE_PERMISSIONS: Record<AppRole, string[]> = Object.fromEntries(
     if (r === "COMMISSION_RELAIS") return [r, perms];
     const extra = [
       "reporting.view",
+      // SeedRbac : création d'un représentant et d'un groupement.
+      ...(["AUTORITE_CONTRACTANTE", "PRESIDENT"].includes(r) ? ["delegue.create"] : []),
+      ...(["AUTORITE_CONTRACTANTE", "AUTORITE_UPM", "AUTORITE_UEP", "DGI", "ADMIN_SI", "PRESIDENT"].includes(r) ? ["groupement.create"] : []),
+      // Reprise 2026 : rattacher les entités manquantes des crédits repris.
+      ...(["DGTCP", "PRESIDENT", "ADMIN_SI"].includes(r) ? ["archive.rattacher"] : []),
       ...(r === "ADMIN_SI" ? [] : ["feedback.submit"]),
       ...(r === "ADMIN_SI" || r === "PRESIDENT" ? ADMIN_EXTRA : []),
     ];

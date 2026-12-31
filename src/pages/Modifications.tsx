@@ -19,6 +19,7 @@ import AvenantMarcheLink from "@/components/avenants/AvenantMarcheLink";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { tStatutAvenant, tTypeAvenant } from "@/i18n/enums";
 import { formatDate } from "@/i18n/format";
+import { peutDeposerAvenants } from "@/lib/avenants";
 
 const avenantRef = (a: AvenantDto) => a.numero || "—";
 
@@ -50,7 +51,7 @@ const Modifications = () => {
 
   useEffect(() => { fetchData(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
-  const canDeposer = hasPermission("modification.submit");
+  const canDeposer = peutDeposerAvenants(hasPermission);
 
   // Ordre serveur conservé : filtres seulement, aucun tri.
   const q = search.trim().toLowerCase();
@@ -147,7 +148,7 @@ const Modifications = () => {
                       <TableCell className="font-medium">
                         <Link to={`/dashboard/modifications/${a.id}`} className="text-primary hover:underline">{avenantRef(a)}</Link>
                       </TableCell>
-                      <TableCell className="text-sm"><AvenantMarcheLink avenant={a} /></TableCell>
+                      <TableCell className="text-sm max-w-[16rem]"><AvenantMarcheLink avenant={a} /></TableCell>
                       <TableCell className="text-xs">{a.certificatReference || a.certificatNumero || "—"}</TableCell>
                       <TableCell className="text-sm">{a.entrepriseNom || "—"}</TableCell>
                       <TableCell className="text-sm">{tTypeAvenant(a.type)}</TableCell>

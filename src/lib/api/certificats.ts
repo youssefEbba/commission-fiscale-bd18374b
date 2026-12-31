@@ -48,6 +48,12 @@ export const certificatCreditApi = {
    * Circuit « Trésor » : la DGTCP ouvre le crédit et transmet au Président le certificat qu'elle a
    * généré (version à signer, jamais montrée à l'entreprise).
    */
+  /**
+   * Attribue le numéro du crédit (`52/2026`, le suivant de l'année) avant l'ouverture : DGTCP
+   * (`mise_en_place.dgtcp.open_credit`) ou administrateur. Idempotent ; mêmes conditions que l'ouverture.
+   */
+  attribuerNumero: (id: number) =>
+    apiFetch<CertificatCreditDto>(`/certificats-credit/${id}/numero`, { method: "POST" }),
   transmettrePresident: (id: number, file: File) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -273,10 +279,17 @@ export interface UtilisationCreditDto {
   id: number;
   /** Référence lisible (`DU-NNNN-MM-AAAA`). */
   reference?: string;
+  /** Référence de dépôt remplacée par le numéro final (ex. DU-…), `null` sinon. */
+  referenceDepot?: string | null;
+  /** Rang de l'utilisation dans son crédit (UT 3/52/2026) ; absent pour un brouillon. */
+  rangCredit?: number | null;
   certificatCreditId: number;
   type?: UtilisationType;
   montant?: number;
   statut: UtilisationStatut;
+  /** Rejet définitif : motif et date (visibles aussi par l'entreprise). */
+  motifRejet?: string | null;
+  dateRejet?: string | null;
   /** Date de la demande d'utilisation (le serveur n'envoie pas de `dateCreation`). */
   dateDemande?: string;
   /** @deprecated absent du serveur — utiliser `dateDemande`. */
@@ -328,13 +341,25 @@ export interface UtilisationCreditDto {
    */
   creditDebite?: boolean;
   /**
-   * Circuit « Trésor » : la DGTCP instruit seule (la Douane corrige sur demande) et génère le
-   * certificat que le Président signe. Faux pour les dossiers déposés avant ce circuit.
+   * Circuit « Trésor » : la Douane valide d'abord le bulletin (48 h), la DGI vise la liquidation de
+   * TVA ; la DGTCP instruit, liquide et génère le certificat que le Président signe. Faux pour les
+   * dossiers déposés avant ce circuit.
    */
   circuitTresor?: boolean;
   /** Circuit « Trésor » : motif et date de la dernière demande de correction adressée à la Douane. */
   motifCorrectionDgd?: string | null;
   dateDemandeCorrectionDgd?: string | null;
+  /**
+   * Circuit « Trésor », douane : échéance de la validation du bulletin par la DGD (présente pendant
+   * l'attente seulement ; au-delà, le système valide seul), puis date, auteur et caractère automatique.
+   */
+  dateLimiteValidationDgd?: string | null;
+  dateValidationDgd?: string | null;
+  validationDgdPar?: string | null;
+  validationDgdAutomatique?: boolean | null;
+  /** Circuit « Trésor », TVA intérieure : visa de la liquidation par la DGI (statut VISE). */
+  dateVisaDgi?: string | null;
+  visaDgiPar?: string | null;
   /** Montant imputé avant la correction du Président (null sans correction). */
   montantImputeAvantModification?: number | null;
   motifModificationPresident?: string | null;

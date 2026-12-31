@@ -48,6 +48,7 @@ import { submitIfDraft, draftOutcomeMessage } from "@/lib/submission";
 import { emettreRecuDepot, recuCibles, soumisDepuis } from "@/lib/recuDepot";
 import { MontantsContratFields } from "@/components/common/MontantsContratFields";
 import { erreurMontants, montantsDepuis, montantsPayload, type MontantsContrat } from "@/lib/montantsContrat";
+import { correspondReference, refMiseEnPlace } from "@/lib/numerotation";
 
 // Couleurs de badge par statut — décoratives, conservées en dur (cohérence UI cross-module).
 const STATUT_COLORS = CERTIFICAT_STATUT_COLORS;
@@ -254,7 +255,7 @@ const DemandesMiseEnPlace = () => {
           : demandeCorrectionApi.getAll(),
         documentRequirementApi.getByProcessus("MISE_EN_PLACE_CI"),
       ]);
-      setCorrections(corrs.filter(c => c.statut === "NOTIFIEE" || c.statut === "ADOPTEE"));
+      setCorrections(corrs.filter(c => (c.statut === "NOTIFIEE" || c.statut === "ADOPTEE") && !c.avenantId));
       setDocRequirements(miseEnPlaceDepotRequirements(reqs));
       setShowCreate(true);
     } catch {
@@ -539,7 +540,7 @@ const DemandesMiseEnPlace = () => {
   const filtered = certificats.filter((c) => {
     if (HIDDEN_STATUTS.includes(c.statut)) return false;
     const s = search.toLowerCase();
-    const ms = (c.reference || "").toLowerCase().includes(s) ||
+    const ms = correspondReference(c, s) ||
       (c.entrepriseNom || "").toLowerCase().includes(s) ||
       String(c.id).includes(search);
     return ms && (filterStatut === "ALL" || c.statut === filterStatut);
@@ -574,6 +575,10 @@ const DemandesMiseEnPlace = () => {
 
   const lockedCorrectionIds = new Set<number>(
     certificats.filter(c => c.statut !== "ANNULE" && c.demandeCorrectionId).map(c => c.demandeCorrectionId as number)
+  );
+  // Crédit déjà ouvert (OUVERT / MODIFIE / CLOTURE) : à distinguer d'une mise en place en instruction.
+  const creditOuvertCorrectionIds = new Set<number>(
+    certificats.filter(c => ["OUVERT", "MODIFIE", "CLOTURE"].includes(c.statut) && c.demandeCorrectionId).map(c => c.demandeCorrectionId as number)
   );
   const editingOwnCorrectionId = editingBrouillon?.demandeCorrectionId ?? null;
 
@@ -655,7 +660,7 @@ const DemandesMiseEnPlace = () => {
                     <ClickableTableRow key={c.id} to={`/dashboard/mise-en-place/${c.id}`}>
                       <RowNumberCell n={rowIdx + 1} />
                       <TableCell className="font-medium">
-                        <Link to={`/dashboard/mise-en-place/${c.id}`} onClick={(e) => e.stopPropagation()} className="text-primary underline-offset-2 hover:underline">{c.reference || "—"}</Link>
+                        <Link to={`/dashboard/mise-en-place/${c.id}`} onClick={(e) => e.stopPropagation()} className="text-primary underline-offset-2 hover:underline">{refMiseEnPlace(c)}</Link>
                       </TableCell>
                       <TableCell>{getEntrepriseName(c)}</TableCell>
                       <TableCell>{getCorrectionName(c)}</TableCell>
@@ -731,7 +736,7 @@ const DemandesMiseEnPlace = () => {
       {/* Detail Dialog (résumé) */}
       <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
         <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{t("mise_en_place:dialogs.detail_dialog.title", { ref: selected?.reference || "—" })}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t("mise_en_place:dialogs.detail_dialog.title", { ref: refMiseEnPlace(selected) })}</DialogTitle></DialogHeader>
           {selected && (
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-3">
@@ -922,7 +927,7 @@ const DemandesMiseEnPlace = () => {
                   const locked = lockedCorrectionIds.has(c.id);
                   return {
                     value: String(c.id),
-                    label: `${displayRef(c)} — ${c.entrepriseRaisonSociale || t("mise_en_place:dialogs.info.entreprise")}${locked ? t("mise_en_place:dialogs.create.locked_suffix") : ""}`,
+                    label: `${displayRef(c)} — ${c.entrepriseRaisonSociale || t("mise_en_place:dialogs.info.entreprise")}${locked ? (creditOuvertCorrectionIds.has(c.id) ? t("mise_en_place:dialogs.create.locked_suffix_ouvert") : t("mise_en_place:dialogs.create.locked_suffix")) : ""}`,
                     keywords: `${c.reference || ""} ${c.numero || ""} ${c.entrepriseRaisonSociale || ""}`,
                     disabled: locked,
                   };
@@ -1091,8 +1096,8 @@ const DemandesMiseEnPlace = () => {
             <DialogTitle className="flex items-center gap-2">
               <FileText className="h-5 w-5 text-primary" />
               {editingBrouillon?.statut === "BROUILLON"
-                ? t("mise_en_place:dialogs.edit.title_draft", { ref: editingBrouillon?.reference || "—" })
-                : t("mise_en_place:dialogs.edit.title_demande", { ref: editingBrouillon?.reference || "—" })}
+                ? t("mise_en_place:dialogs.edit.title_draft", { ref: refMiseEnPlace(editingBrouillon) })
+                : t("mise_en_place:dialogs.edit.title_demande", { ref: refMiseEnPlace(editingBrouillon) })}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -1108,7 +1113,7 @@ const DemandesMiseEnPlace = () => {
                   const locked = lockedCorrectionIds.has(c.id) && c.id !== editingOwnCorrectionId;
                   return {
                     value: String(c.id),
-                    label: `${displayRef(c)} — ${c.entrepriseRaisonSociale || t("mise_en_place:dialogs.info.entreprise")}${locked ? t("mise_en_place:dialogs.create.locked_suffix") : ""}`,
+                    label: `${displayRef(c)} — ${c.entrepriseRaisonSociale || t("mise_en_place:dialogs.info.entreprise")}${locked ? (creditOuvertCorrectionIds.has(c.id) ? t("mise_en_place:dialogs.create.locked_suffix_ouvert") : t("mise_en_place:dialogs.create.locked_suffix")) : ""}`,
                     keywords: `${c.reference || ""} ${c.numero || ""} ${c.entrepriseRaisonSociale || ""}`,
                     disabled: locked,
                   };
@@ -1228,7 +1233,7 @@ const DemandesMiseEnPlace = () => {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              {t("mise_en_place:dialogs.reject.subtitle", { ref: showReject?.reference || "—", entreprise: showReject ? getEntrepriseName(showReject) : "" })}
+              {t("mise_en_place:dialogs.reject.subtitle", { ref: refMiseEnPlace(showReject), entreprise: showReject ? getEntrepriseName(showReject) : "" })}
             </p>
             <div className="space-y-2">
               <Label>{t("mise_en_place:dialogs.reject.motif_label")}</Label>
@@ -1256,7 +1261,7 @@ const DemandesMiseEnPlace = () => {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              {t("mise_en_place:dialogs.rejet_temp.subtitle", { ref: showRejetTemp?.reference || "—", entreprise: showRejetTemp ? getEntrepriseName(showRejetTemp) : "" })}
+              {t("mise_en_place:dialogs.rejet_temp.subtitle", { ref: refMiseEnPlace(showRejetTemp), entreprise: showRejetTemp ? getEntrepriseName(showRejetTemp) : "" })}
             </p>
             <div className="space-y-2">
               <Label>{t("mise_en_place:dialogs.rejet_temp.motif_label")}</Label>
@@ -1348,7 +1353,7 @@ const DemandesMiseEnPlace = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("mise_en_place:dialogs.delete_draft.title")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("mise_en_place:dialogs.delete_draft.description", { ref: deletingTarget?.reference || "—" })}
+              {t("mise_en_place:dialogs.delete_draft.description", { ref: refMiseEnPlace(deletingTarget) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1369,7 +1374,7 @@ const DemandesMiseEnPlace = () => {
           </DialogHeader>
           <div className="space-y-3 text-sm">
             <p className="text-muted-foreground">
-              {t("mise_en_place:dialogs.annul_dialog.description", { ref: annulTarget?.reference || "—" })}
+              {t("mise_en_place:dialogs.annul_dialog.description", { ref: refMiseEnPlace(annulTarget) })}
             </p>
             <div className="space-y-1">
               <Label htmlFor="annul-motif">{t("mise_en_place:dialogs.annul_dialog.motif_label")} <span className="text-destructive">*</span></Label>

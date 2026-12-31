@@ -163,6 +163,18 @@ export function canDecideConvention(conv: Pick<ConventionDto, "statut">, isDgbOr
 }
 
 /**
+ * Décision sur une convention : seulement EN_ATTENTE, et chaque geste avec son droit
+ * (`convention.validate` / `convention.reject`). Le serveur refuse sinon (409 / 403 ; 400 sans motif).
+ */
+export function conventionDecisions(conv: Pick<ConventionDto, "statut">, hasPermission: (p: string) => boolean) {
+  const enAttente = conv.statut === "EN_ATTENTE";
+  return {
+    valider: enAttente && hasPermission("convention.validate"),
+    rejeter: enAttente && hasPermission("convention.reject"),
+  };
+}
+
+/**
  * Convention proposable dans un sélecteur de rattachement (marché, demande de correction) :
  * ni désactivée, ni rejetée, ni annulée — le serveur refuse ces trois cas.
  */

@@ -39,7 +39,8 @@
     },
     "inject": {
       "badge": "أودعه الرئيس"
-    }
+    },
+    "mise_en_place_en_cours": "الوضع قيد الإجراء"
   },
   "document": {
     "required_section_title": "الوثائق المطلوبة",

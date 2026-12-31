@@ -54,7 +54,10 @@
     "motif_placeholder": "اختر سبباً",
     "cancel": "إلغاء",
     "submit": "إرسال",
-    "soldes_restants": "الأرصدة المتبقية: {{list}} — سبب «رصيد صفري» غير متاح."
+    "soldes_restants": "الأرصدة المتبقية: {{list}} — سبب «رصيد صفري» غير متاح.",
+    "precision_label": "توضيح السبب",
+    "confirm_title": "تأكيد اقتراح {{operation}}",
+    "confirm_desc": "الاعتماد {{credit}} — السبب: {{motif}}."
   },
   "step2": {
     "description": "المرحلة 2 — الرئيس: المصادقة على المقترح أو رفضه.",

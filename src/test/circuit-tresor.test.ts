@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import i18n from "@/i18n";
 import {
   carteCertificatVisible, chequeAttendu, estCircuitTresor, etapeSuivante, isUtilisationCloturable,
-  peutCorrigerDgd, peutDemanderCorrectionDgd, peutEnvoyerTresor, peutPrendreEnChargeTresor,
+  attenteValidationDgd, peutCorrigerDgd, peutDemanderCorrectionDgd, peutEnvoyerTresor,
   peutSaisirQuittancesTresor, peutTransmettrePresident, peutValiderLiquidationTresor, type CircuitUtilisation,
 } from "@/lib/utilisationCircuit";
 import { isUtilisationAControler } from "@/lib/utilisationQueues";
@@ -17,11 +17,11 @@ const T = (statut: string, over: Partial<CircuitUtilisation> = {}) =>
   ({ type: "TVA_INTERIEURE", statut, circuitTresor: true, ...over }) as CircuitUtilisation;
 
 describe("circuit Trésor : utilisation en douane", () => {
-  it("la DGTCP prend en charge, peut demander une correction, puis valide la liquidation", () => {
+  it("la Douane valide le bulletin, puis la DGTCP peut demander une correction et valide la liquidation", () => {
     expect(estCircuitTresor(D("DEMANDEE"))).toBe(true);
     expect(estCircuitTresor(D("DEMANDEE", { circuitTresor: undefined }))).toBe(false);
-    expect(peutPrendreEnChargeTresor(D("DEMANDEE"))).toBe(true);
-    expect(peutPrendreEnChargeTresor(D("DEMANDEE", { circuitTresor: false }))).toBe(false);
+    expect(attenteValidationDgd(D("DEMANDEE"))).toBe(true);
+    expect(attenteValidationDgd(D("DEMANDEE", { circuitTresor: false }))).toBe(false);
     expect(peutDemanderCorrectionDgd(D("EN_VERIFICATION"))).toBe(true);
     expect(peutValiderLiquidationTresor(D("EN_VERIFICATION"))).toBe(true);
     expect(peutValiderLiquidationTresor(D("EN_CORRECTION_DGD"))).toBe(false);
@@ -48,10 +48,12 @@ describe("circuit Trésor : utilisation en douane", () => {
     expect(peutTransmettrePresident({ ...liquidee, circuitTresor: false })).toBe(false);
   });
 
-  it("la file « à contrôler » de la DGTCP reçoit les dépôts douane du circuit Trésor", () => {
+  it("la file « à contrôler » de la DGTCP reçoit la douane du circuit Trésor une fois le bulletin validé", () => {
     const u = (over: Partial<UtilisationCreditDto>) => ({ type: "DOUANIER", statut: "DEMANDEE", ...over }) as UtilisationCreditDto;
-    expect(isUtilisationAControler(u({ circuitTresor: true }))).toBe(true);
+    expect(isUtilisationAControler(u({ circuitTresor: true }))).toBe(false);
+    expect(isUtilisationAControler(u({ circuitTresor: true, statut: "EN_VERIFICATION" }))).toBe(true);
     expect(isUtilisationAControler(u({ circuitTresor: false }))).toBe(false);
+    expect(isUtilisationAControler(u({ circuitTresor: false, statut: "EN_VERIFICATION" }))).toBe(false);
   });
 });
 
@@ -70,7 +72,7 @@ describe("circuit Trésor : prochaine étape", () => {
       etapeSuivante(T("APUREE", { creditDebite: true })),
     ];
     expect(cles).toEqual([
-      "tresor_attente_prise_en_charge",
+      "tresor_attente_validation_dgd",
       "tresor_attente_validation_liquidation",
       "tresor_attente_correction_dgd",
       "tresor_attente_quittances",
@@ -78,9 +80,11 @@ describe("circuit Trésor : prochaine étape", () => {
       "tresor_attente_generation_certificat",
       "tresor_attente_signature",
       "tresor_attente_validation_tva",
-      "tresor_attente_quittance_dgi",
+      "tresor_attente_visa_dgi",
       "tresor_attente_generation_certificat",
     ]);
+    expect(etapeSuivante(T("VISE"))).toBe("tresor_attente_quittance_dgi");
+    expect(etapeSuivante(T("DEMANDEE"))).toBe("tresor_attente_prise_en_charge");
     expect(etapeSuivante(D("VISE", { totalAPayer: 100 }))).toBe("tresor_attente_cheque");
     expect(i18n.exists("utilisations:next_step.tresor_attente_cheque", { lng: "ar" })).toBe(true);
     expect(i18n.exists("utilisations:statut.vise_tresor", { lng: "ar" })).toBe(true);

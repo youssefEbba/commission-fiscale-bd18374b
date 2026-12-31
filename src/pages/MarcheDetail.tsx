@@ -54,7 +54,7 @@ const MarcheDetail = () => {
   const [docsLoading, setDocsLoading] = useState(false);
   const [docsError, setDocsError] = useState<string | null>(null);
 
-  usePageTitle("marches:detail.title", { ref: marche ? displayRef(marche) : "" });
+  usePageTitle("marches:detail.title", { ref: marche ? (marche.numeroMarche || displayRef(marche)) : "" });
 
   const isAC = hasRole(["AUTORITE_CONTRACTANTE"]);
   const isDelegate = hasRole(["AUTORITE_UPM", "AUTORITE_UEP"]);
@@ -143,7 +143,7 @@ const MarcheDetail = () => {
             <div>
               <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
                 <Gavel className="h-6 w-6 text-primary" />
-                {displayRef(marche)}
+                {marche.numeroMarche || displayRef(marche)}
               </h1>
               <p className="text-muted-foreground text-sm mt-1">{marche.intitule || "—"}</p>
             </div>
@@ -239,7 +239,7 @@ const MarcheDetail = () => {
       <DocumentGED
         open={gedOpen}
         onOpenChange={setGedOpen}
-        title={t("marches:ged.title", { ref: displayRef(marche) })}
+        title={t("marches:ged.title", { ref: marche.numeroMarche || displayRef(marche) })}
         dossierId={marche.id}
         documentTypes={MARCHE_DOCUMENT_TYPES.map(v => ({ value: v, label: tTypeDocument(v) }))}
         documents={docs}
